@@ -1,0 +1,54 @@
+# AI Prompt Log
+
+**Tool:** Claude Code (model: Claude Opus 5.5)
+
+Prompts are lightly edited for clarity, and personal details are removed. Short confirmations are left out. Outputs are summarised, with the main results and the problems found along the way.
+
+## Planning
+
+### Prompt 1
+
+> Can you explain what this assessment is asking for, in simple terms?
+
+**Output:** a plain-language summary of the three exercises and the submission rules, plus a list of unclear points: the "original specification" and the mockup are missing from the PDF, and no Odoo version is given for exercises 1 and 2.
+
+### Prompt 2
+
+> I know Python and JavaScript, and I have Odoo 19 Enterprise in this folder. Let's go with the first and second exercises.
+
+**Output:** research before any code was written.
+
+- **Partners website:** 4,594 partners in 169 countries on about 331 list pages. The list pages already contain status, project sizes and reference counts. Only reference names need the partner's own page.
+- **Empty-country problem confirmed:** an empty country returned 20 partners from other countries, and none of their links contained `?country_id=`.
+- **`robots.txt`:** links containing `?country_id=` are disallowed, but the same partner page loads without that parameter.
+- **Odoo's Trial Balance:** it lacks account prefixes, a level limit, a currency breakdown, and full debit/credit columns for the opening and closing balances.
+
+### Prompt 3
+
+> I only have this PDF. Please make a plan for both exercises, split into sprints, so I can check each one and see how it is implemented and how it works. I'm more familiar with Django than with Odoo, so please keep that in mind.
+
+**Output:** an 11-sprint plan (0 to 10), with the design options considered, the assumptions and the risks. Main decisions:
+
+| Topic | Decision | Reason |
+|---|---|---|
+| Scraping | Small batches, using database flags as the queue | Continues after an interruption without extra services |
+| Dashboard | A small custom component | The built-in board has no shared filters or Top 5 / Bottom 5 |
+| Trial balance | A new report that inherits Odoo's own logic | Keeps the standard look and leaves the original report untouched |
+
+## Sprint 0: Setup
+
+### Prompt 4
+
+> Let's start. PostgreSQL is installed and Odoo is extracted.
+
+**Output:** a Python virtual environment, local configuration, this repository and two empty modules. The plan first used Docker; that was dropped because PostgreSQL was already installed locally.
+
+**Mistake found and fixed:** the generated script wrote a broken `addons_path`, because Python read `\a` in a Windows path as a control character. It was caught by printing the file, then corrected and checked by asking Odoo to find both modules.
+
+### Prompt 5
+
+> I created the database role. What is the author name for, and what do you suggest?
+
+**Output:** an explanation of the manifest's `author` field, and the name added to both modules. Then the first installation.
+
+**Problem found and fixed:** the first install failed because PostgreSQL 19 on Windows rejects the locale combination Odoo uses for new databases. The cause was confirmed by reading Odoo's `_create_empty_database` and the locale of the failed database. The fix is a template database plus Odoo's own `db_template` setting, with no change to Odoo's code. The second install finished without warnings, and both modules were checked in the browser.

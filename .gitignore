@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Local configuration and data: may contain passwords
+odoo.conf
+*.log
+odoo-data/
+
+# Odoo source code is never published from this repository
+odoo-19.0*/
+
+# Editors
+.idea/
+.vscode/
