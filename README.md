@@ -110,8 +110,8 @@ Status history rows are created in the partner's `create` and `write` methods, s
 | Job | When | What it does |
 |---|---|---|
 | Partner Monitor: Daily Sync | Every day at 02:00 | Updates the country list, queues every active country, and starts the next job |
-| Partner Monitor: Read Queued Countries | Started by the daily job; hourly as a fallback | Reads queued countries one at a time, then starts the next job |
-| Partner Monitor: Read Queued Partner Pages | Started when no country is queued; hourly as a fallback | Reads queued partner pages one at a time, then closes the run |
+| Partner Monitor: Read Queued Countries | Started by the daily job; every 10 minutes as a fallback | Reads queued countries one at a time, then starts the next job |
+| Partner Monitor: Read Queued Partner Pages | Started when no country is queued; every 10 minutes as a fallback | Reads queued partner pages one at a time, then closes the run |
 
 *Synchronization > Sync Runs* shows each run: countries and partner pages read and still left, and its errors. Administrators can start a run with *Start Sync Now*; while a run is going, the button refuses, so countries are never queued twice. *Synchronization > Sync Errors* lists every problem with its technical details. Errors are also written to the server log.
 
@@ -123,7 +123,7 @@ Status history rows are created in the partner's `create` and `write` methods, s
 
 Reading the whole directory takes hours: about 330 list pages, and about 4,600 partner pages the first time. Long-running server actions in Odoo get stopped, so the design assumes any job can be interrupted at any moment.
 
-**1. Resilience to interruptions.** The work is split into small units: one country, or one partner page. Each unit runs inside a savepoint. After each unit, the job commits and reports its progress with Odoo 19's `ir.cron._commit_progress()`. When the job's time is up, it returns. Odoo then reschedules it at once as "partially done". An interruption loses at most the unit in progress, and the savepoint guarantees that unit was not half-saved.
+**1. Resilience to interruptions.** The work is split into small units: one country, or one partner page. Each unit runs inside a savepoint. After each unit, the job commits and reports its progress with Odoo 19's `ir.cron._commit_progress()`. When the job's time is up, it returns. Odoo then reschedules it at once as "partially done". An interruption loses at most the unit in progress, and the savepoint guarantees that unit was not half-saved. If a job is interrupted before it could reschedule itself, its 10-minute schedule starts it again; with an empty queue, that check is a single query.
 
 **2. Recovering without repeating completed work.** The queue is stored in the database: the `to_reprocess_partners` flag on countries and the `to_reprocess_references` flag on partners. A unit clears its flag in the same commit that saves its data. After a crash or restart, the jobs pick up the flags that are still set. This was checked live: the server was killed after 19 countries, and after the restart it continued with the 20th, without reading any of the first 19 again.
 

@@ -141,3 +141,11 @@ The tests replace the website and Odoo's progress call, so they can simulate a j
 **Output:** the database showed the run was working: 120 of 169 countries read, no errors, and partner pages waiting for the countries to finish. The only table on the screen was the error list, without a title, so "no errors" looked like "no progress". The run screen now shows the countries and partner pages still left, and has a titled Errors section that says "No errors so far".
 
 **Problem found and fixed:** the instructions said to press *Start Sync Now* right after upgrading, but the hourly job had already started a run. The button closed it and queued every country again, about 330 extra requests. The button now refuses while a run is going. A test covers it.
+
+### Prompt 11
+
+> Fix the resume delay now, then start Sprint 5.
+
+**Context:** after a restart, the partner page job waited for its hourly slot instead of resuming. It had been interrupted in its first step, before it could reschedule itself. A database check had first seemed to show an empty queue; the generated SQL showed Odoo counts an empty `failed_attempts` as 0, and the queue was in fact full.
+
+**Output:** the two queue jobs now run every 10 minutes as a fallback. Because scheduled jobs are never overwritten by an upgrade (`noupdate`), a one-time upgrade script (`migrations/19.0.1.1.0/post-migrate.py`) changes existing databases, unless the schedule was changed by hand. Three tests were written first, including one that runs the upgrade script.
