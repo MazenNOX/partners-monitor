@@ -17,8 +17,15 @@
         'views/status_history_views.xml',
         'views/sync_run_views.xml',
         'views/res_config_settings_views.xml',
+        'views/reporting_views.xml',
+        'views/dashboard_views.xml',
         'views/menus.xml',
     ],
+    'assets': {
+        'web.assets_backend': [
+            'azk_odoo_partner_monitor/static/src/dashboard/**/*',
+        ],
+    },
     'application': True,
     'license': 'LGPL-3',
 }

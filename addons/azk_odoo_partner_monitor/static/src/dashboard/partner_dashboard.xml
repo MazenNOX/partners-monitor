@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="azk_odoo_partner_monitor.Dashboard">
+        <div class="o_action">
+            <Layout display="display">
+                <div class="o_azk_pm_dashboard container-fluid py-3" t-att-class="{ o_azk_pm_loading: state.loading }"
+                     t-att-aria-busy="state.loading ? 'true' : 'false'">
+                    <t t-set="kpis" t-value="state.data.kpis"/>
+
+                    <div t-if="!choices.countries.length" class="alert alert-info" role="status">
+                        No partners yet. They appear after the first sync (Partner Monitor, Synchronization, Sync Runs).
+                    </div>
+
+                    <!-- Filters: they apply to every number and chart on the page. -->
+                    <div class="o_azk_pm_filters d-flex flex-wrap align-items-end gap-3 mb-3">
+                        <div>
+                            <span id="o_azk_pm_status_label" class="d-block small text-muted mb-1">Status</span>
+                            <div class="btn-group" role="group" aria-labelledby="o_azk_pm_status_label">
+                                <button t-foreach="choices.statuses" t-as="status" t-key="status.value" type="button"
+                                        t-attf-class="btn btn-sm {{ isStatusSelected(status.value) ? 'btn-primary' : 'btn-secondary' }}"
+                                        t-att-aria-pressed="isStatusSelected(status.value) ? 'true' : 'false'"
+                                        t-on-click="() => this.toggleStatus(status.value)" t-out="status.label"/>
+                            </div>
+                        </div>
+                        <div class="o_azk_pm_country_filter">
+                            <label class="d-block small text-muted mb-1" for="o_azk_pm_countries">Country</label>
+                            <SelectMenu id="'o_azk_pm_countries'" choices="countryChoices" value="filters.countryIds"
+                                        multiSelect="true" searchable="true" placeholder.translate="All countries"
+                                        onSelect.bind="onCountriesSelect"/>
+                        </div>
+                        <div>
+                            <label class="d-block small text-muted mb-1" for="o_azk_pm_year">Year first seen</label>
+                            <select id="o_azk_pm_year" class="form-select form-select-sm" t-on-change="onYearChange">
+                                <option value="" t-att-selected="!filters.year">All years</option>
+                                <option t-foreach="choices.years" t-as="year" t-key="year" t-att-value="year"
+                                        t-att-selected="filters.year === year" t-out="year"/>
+                            </select>
+                        </div>
+                        <button t-if="hasFilters" type="button" class="btn btn-link btn-sm" t-on-click="clearFilters">
+                            Clear filters
+                        </button>
+                    </div>
+
+                    <!-- Key figures. Each one opens the records behind it. -->
+                    <div class="o_azk_pm_kpis mb-3">
+                        <button type="button" class="card o_azk_pm_kpi" t-on-click="() => this.openPartners()">
+                            <span class="o_azk_pm_kpi_value" t-out="formatInteger(kpis.partners)"/>
+                            <span class="o_azk_pm_kpi_label">Active partners</span>
+                        </button>
+                        <div class="card o_azk_pm_kpi">
+                            <span class="o_azk_pm_kpi_label mb-1">By status</span>
+                            <ul class="list-unstyled mb-0">
+                                <li t-foreach="statusSeries" t-as="serie" t-key="serie.key" class="d-flex justify-content-between">
+                                    <button type="button" class="btn btn-link p-0 text-start" t-on-click="() => this.openPartnersOfStatus(serie)">
+                                        <span class="o_azk_pm_swatch me-2" t-attf-style="background-color: {{ serie.color }}" aria-hidden="true"/>
+                                        <t t-out="serie.label"/>
+                                    </button>
+                                    <span class="fw-bold" t-out="formatInteger(kpis.by_status[serie.key])"/>
+                                </li>
+                            </ul>
+                        </div>
+                        <button type="button" class="card o_azk_pm_kpi" t-on-click="() => this.openCountries()">
+                            <span class="o_azk_pm_kpi_value" t-out="formatInteger(kpis.countries)"/>
+                            <span class="o_azk_pm_kpi_label">Countries</span>
+                        </button>
+                        <button type="button" class="card o_azk_pm_kpi" t-on-click="() => this.openReferences()">
+                            <span class="o_azk_pm_kpi_value" t-out="formatInteger(kpis.references)"/>
+                            <span class="o_azk_pm_kpi_label">Client references listed</span>
+                        </button>
+                        <div class="card o_azk_pm_kpi">
+                            <span class="o_azk_pm_kpi_label mb-1">Status changes, last <t t-out="kpis.changes_days"/> days</span>
+                            <button type="button" class="btn btn-link p-0 text-start d-flex justify-content-between"
+                                    t-on-click="() => this.openChanges('promoted')">
+                                <span><i class="fa fa-arrow-up text-success me-2" aria-hidden="true"/>Promoted</span>
+                                <span class="fw-bold" t-out="formatInteger(kpis.promotions)"/>
+                            </button>
+                            <button type="button" class="btn btn-link p-0 text-start d-flex justify-content-between"
+                                    t-on-click="() => this.openChanges('demoted')">
+                                <span><i class="fa fa-arrow-down text-danger me-2" aria-hidden="true"/>Demoted</span>
+                                <span class="fw-bold" t-out="formatInteger(kpis.demotions)"/>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Charts: Top 5 and Bottom 5 countries by number of partners. -->
+                    <div class="o_azk_pm_charts">
+                        <PartnerMonitorStackedBar title.translate="Top 5 countries by active partners"
+                                                  subtitle.translate="Split by status. Click a segment to open those partners."
+                                                  rows="state.data.top_countries" series="statusSeries" palette="palette"
+                                                  onSegmentClick.bind="onStatusSegment"/>
+                        <PartnerMonitorStackedBar title.translate="Bottom 5 countries by active partners"
+                                                  subtitle.translate="Countries with at least one partner. Equal counts are sorted by name."
+                                                  rows="state.data.bottom_countries" series="statusSeries" palette="palette"
+                                                  onSegmentClick.bind="onStatusSegment"/>
+                        <PartnerMonitorStackedBar title.translate="Project size, top 5 countries"
+                                                  subtitle.translate="Partners grouped by their average project size, in users."
+                                                  rows="state.data.size_top" series="sizeSeries" palette="palette"
+                                                  onSegmentClick.bind="onSizeSegment"/>
+                        <PartnerMonitorStackedBar title.translate="Project size, bottom 5 countries"
+                                                  subtitle.translate="Same countries as the bottom 5 chart above."
+                                                  rows="state.data.size_bottom" series="sizeSeries" palette="palette"
+                                                  onSegmentClick.bind="onSizeSegment"/>
+                    </div>
+                </div>
+            </Layout>
+        </div>
+    </t>
+</templates>

@@ -53,6 +53,7 @@
                             <field name="active_reference_count"/>
                             <field name="average_project_size"/>
                             <field name="largest_project_size"/>
+                            <field name="project_size_bucket"/>
                             <field name="to_reprocess_references"/>
                             <field name="references_checked_on"/>
                             <field name="failed_attempts" invisible="not failed_attempts"/>
@@ -100,6 +101,11 @@
                 <filter name="silver" string="Silver" domain="[('current_status', '=', 'silver')]"/>
                 <filter name="ready" string="Ready" domain="[('current_status', '=', 'ready')]"/>
                 <separator/>
+                <filter name="small_projects" string="Projects &lt; 5 users" domain="[('project_size_bucket', '=', 'lt5')]"/>
+                <filter name="5_10_projects" string="Projects 5-10 users" domain="[('project_size_bucket', '=', '5_10')]"/>
+                <filter name="11_25_projects" string="Projects 11-25 users" domain="[('project_size_bucket', '=', '11_25')]"/>
+                <filter name="large_projects" string="Projects 25+ users" domain="[('project_size_bucket', '=', 'gt25')]"/>
+                <separator/>
                 <filter name="first_seen_on" string="First Seen" date="first_seen_on"/>
                 <separator/>
                 <filter name="to_reprocess" string="To Reprocess" domain="[('to_reprocess_references', '=', True)]"/>
@@ -109,6 +115,8 @@
                     <filter name="group_by_country" string="Country" context="{'group_by': 'country_id'}"/>
                     <filter name="group_by_status" string="Status" context="{'group_by': 'current_status'}"/>
                     <filter name="group_by_first_seen" string="First Seen" context="{'group_by': 'first_seen_on'}"/>
+                    <filter name="group_by_first_seen_year" string="Year First Seen" context="{'group_by': 'first_seen_on:year'}"/>
+                    <filter name="group_by_project_size" string="Project Size" context="{'group_by': 'project_size_bucket'}"/>
                 </group>
             </search>
         </field>
@@ -117,6 +125,6 @@
     <record id="partner_action" model="ir.actions.act_window">
         <field name="name">Partners</field>
         <field name="res_model">azk_odoo_partner_monitor.partner</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">list,form,pivot,graph</field>
     </record>
 </odoo>

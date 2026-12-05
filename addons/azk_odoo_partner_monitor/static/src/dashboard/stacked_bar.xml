@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="azk_odoo_partner_monitor.StackedBar">
+        <section class="card o_azk_pm_chart">
+            <div class="card-body">
+                <div class="d-flex align-items-start justify-content-between gap-2">
+                    <div>
+                        <h2 class="h5 mb-1" t-out="props.title"/>
+                        <p t-if="props.subtitle" class="text-muted small mb-2" t-out="props.subtitle"/>
+                    </div>
+                    <button t-if="props.rows.length" type="button" class="btn btn-sm btn-secondary text-nowrap"
+                            t-att-aria-pressed="state.showTable ? 'true' : 'false'" t-on-click="toggleTable">
+                        <i t-attf-class="fa {{ state.showTable ? 'fa-bar-chart' : 'fa-table' }} me-1" aria-hidden="true"/>
+                        <t t-if="state.showTable">Chart</t>
+                        <t t-else="">Table</t>
+                    </button>
+                </div>
+                <p t-if="!props.rows.length" class="text-muted mb-0">No partners match these filters.</p>
+                <div t-elif="!state.showTable" class="o_azk_pm_chart_canvas">
+                    <canvas t-ref="canvas" role="img" t-att-aria-label="chartSummary"/>
+                </div>
+                <div t-else="" class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <caption class="visually-hidden" t-out="props.title"/>
+                        <thead>
+                            <tr>
+                                <th scope="col">Country</th>
+                                <th t-foreach="props.series" t-as="serie" t-key="serie.key" scope="col" class="text-end">
+                                    <span class="o_azk_pm_swatch me-1" t-attf-style="background-color: {{ serie.color }}" aria-hidden="true"/>
+                                    <t t-out="serie.label"/>
+                                </th>
+                                <th scope="col" class="text-end">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="props.rows" t-as="row" t-key="row.id">
+                                <th scope="row">
+                                    <button type="button" class="btn btn-link p-0 text-start"
+                                            t-on-click="() => props.onSegmentClick(row, null)" t-out="row.name"/>
+                                </th>
+                                <td t-foreach="props.series" t-as="serie" t-key="serie.key" class="text-end font-monospace"
+                                    t-out="row.counts[serie.key]"/>
+                                <td class="text-end fw-bold font-monospace" t-out="row.total"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </t>
+</templates>

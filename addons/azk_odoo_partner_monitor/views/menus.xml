@@ -2,10 +2,16 @@
 <odoo>
     <menuitem id="menu_root" name="Partner Monitor" groups="group_user" sequence="230"
               web_icon="azk_odoo_partner_monitor,static/description/icon.png">
+        <menuitem id="menu_dashboard" action="dashboard_action" sequence="1"/>
         <menuitem id="menu_partner" action="partner_action" sequence="10"/>
         <menuitem id="menu_country" action="country_action" sequence="20"/>
         <menuitem id="menu_reference" action="reference_action" sequence="30"/>
         <menuitem id="menu_status_history" action="status_history_action" sequence="40"/>
+        <menuitem id="menu_reporting" name="Reporting" sequence="45">
+            <menuitem id="menu_partner_analysis" action="partner_analysis_action" sequence="10"/>
+            <menuitem id="menu_status_history_analysis" action="status_history_analysis_action" sequence="20"/>
+            <menuitem id="menu_reference_analysis" action="reference_analysis_action" sequence="30"/>
+        </menuitem>
         <menuitem id="menu_sync" name="Synchronization" sequence="50">
             <menuitem id="menu_sync_run" action="sync_run_action" sequence="10"/>
             <menuitem id="menu_sync_error" action="sync_error_action" sequence="20"/>

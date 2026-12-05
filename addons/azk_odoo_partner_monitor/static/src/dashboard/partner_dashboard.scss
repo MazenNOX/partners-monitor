@@ -1,0 +1,67 @@
+.o_azk_pm_dashboard {
+    .o_azk_pm_country_filter {
+        min-width: 16rem;
+        max-width: 36rem;
+    }
+
+    .o_azk_pm_kpis {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+        gap: 1rem;
+    }
+
+    .o_azk_pm_kpi {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 0.25rem;
+        padding: 1rem;
+        margin: 0;
+        text-align: start;
+        color: inherit;
+    }
+
+    button.o_azk_pm_kpi:hover,
+    button.o_azk_pm_kpi:focus-visible {
+        border-color: $o-action;
+    }
+
+    .o_azk_pm_kpi_value {
+        font-size: 2rem;
+        font-weight: 600;
+        line-height: 1.1;
+    }
+
+    .o_azk_pm_kpi_label {
+        color: $text-muted;
+        font-size: 0.875rem;
+    }
+
+    .o_azk_pm_charts {
+        display: grid;
+        // unquote(): Sass would otherwise try to compute min() itself and fail on % vs rem.
+        grid-template-columns: repeat(auto-fit, minmax(unquote("min(100%, 30rem)"), 1fr));
+        gap: 1rem;
+    }
+
+    .o_azk_pm_chart_canvas {
+        position: relative;
+        height: 16rem;
+    }
+
+    .o_azk_pm_swatch {
+        display: inline-block;
+        width: 0.75rem;
+        height: 0.75rem;
+        border-radius: 2px;
+        vertical-align: middle;
+    }
+
+    &.o_azk_pm_loading {
+        .o_azk_pm_kpis,
+        .o_azk_pm_charts {
+            opacity: 0.6;
+            transition: opacity 0.15s;
+        }
+    }
+}

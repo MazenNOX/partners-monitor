@@ -8,6 +8,8 @@ class PartnerMonitorReference(models.Model):
 
     partner_id = fields.Many2one(
         'azk_odoo_partner_monitor.partner', required=True, index=True, ondelete='cascade')
+    # Stored copy of the partner's country, so reports can group by country.
+    country_id = fields.Many2one(related='partner_id.country_id', store=True, string='Country')
     name = fields.Char(string='Client', required=True)
     odoo_id = fields.Integer(
         string='Website ID', copy=False, aggregator=None,

@@ -149,3 +149,24 @@ The tests replace the website and Odoo's progress call, so they can simulate a j
 **Context:** after a restart, the partner page job waited for its hourly slot instead of resuming. It had been interrupted in its first step, before it could reschedule itself. A database check had first seemed to show an empty queue; the generated SQL showed Odoo counts an empty `failed_attempts` as 0, and the queue was in fact full.
 
 **Output:** the two queue jobs now run every 10 minutes as a fallback. Because scheduled jobs are never overwritten by an upgrade (`noupdate`), a one-time upgrade script (`migrations/19.0.1.1.0/post-migrate.py`) changes existing databases, unless the schedule was changed by hand. Three tests were written first, including one that runs the upgrade script.
+
+## Sprint 5: Reports and dashboard
+
+Continued from prompt 11.
+
+**Output:** the dashboard, pivot and graph reports, a stored project size field, and 15 tests. The numbers are computed in one Python method with grouped queries, and the page only draws them. Tests for the numbers were written first.
+
+**Chart design.** A data visualisation guideline was followed:
+
+- Status and project size are ordered scales, so each got a single hue in lightness steps instead of unrelated colours.
+- Every colour step was validated by a script, for both themes, against the exact card surfaces measured from Odoo: lightness order, distinct steps, and contrast.
+- The ink of the counts printed on each segment was chosen by contrast.
+
+**Checked in the browser** on a test database with real data, in light and dark mode: filters, the table view, opening the partners behind a segment, and coming back with the filters kept.
+
+**Problems found and fixed:**
+
+- **Styles.** They did not compile: Sass read the CSS `min(100%, 30rem)` as its own function, which cannot mix % and rem. All unit tests had passed, because styles are only compiled when a page loads. Fixed with `unquote()`, and a test now compiles the backend styles.
+- **Dark mode test.** Setting the theme cookie had no effect; reading `web_enterprise` showed the user's own theme preference wins, so the test user's preference was used instead.
+
+**Mistake found and fixed:** two expected numbers in a new test were wrong (9 Gold partners, not 8, after the test's two status changes). They were corrected before the code was written.

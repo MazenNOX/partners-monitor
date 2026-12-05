@@ -45,6 +45,7 @@
             <search>
                 <field name="name"/>
                 <field name="partner_id"/>
+                <field name="country_id"/>
                 <filter name="listed" string="Listed" domain="[('is_active', '=', True)]"/>
                 <filter name="removed" string="Removed" domain="[('is_active', '=', False)]"/>
                 <separator/>
@@ -52,6 +53,7 @@
                 <filter name="removed_on" string="Removed On" date="removed_on"/>
                 <group>
                     <filter name="group_by_partner" string="Partner" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_by_country" string="Country" context="{'group_by': 'country_id'}"/>
                     <filter name="group_by_added_on" string="Added On" context="{'group_by': 'added_on'}"/>
                 </group>
             </search>
@@ -61,6 +63,6 @@
     <record id="reference_action" model="ir.actions.act_window">
         <field name="name">References</field>
         <field name="res_model">azk_odoo_partner_monitor.reference</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">list,form,pivot,graph</field>
     </record>
 </odoo>

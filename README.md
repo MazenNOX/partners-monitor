@@ -4,7 +4,7 @@ Two Odoo 19 modules built for the Odoo Developer technical assessment.
 
 | Module | Exercise | Needs | Status |
 |---|---|---|---|
-| `azk_odoo_partner_monitor` | 1. Odoo Partner Monitor | Odoo 19 | In progress: data model, website reader, history tracking, scheduled jobs and notifications done. Reports and dashboard pending |
+| `azk_odoo_partner_monitor` | 1. Odoo Partner Monitor | Odoo 19 | Done: all parts of the specification |
 | `azk_dynamic_trial_balance` | 2. Dynamic Trial Balance | Odoo 19 **Enterprise** (`account_reports`) | Empty module, features pending |
 
 Exercise 3 (POS Enhancements) is not part of this submission. The assessment asks for two of the three exercises.
@@ -119,6 +119,28 @@ Status history rows are created in the partner's `create` and `write` methods, s
 
 *Partner Monitor > Configuration > Settings > Notify on Sync Problems*: the user who receives a message when a run finishes with errors. The message is posted as an internal note on the user's contact (Odoo keeps a user's chatter there) with the user as recipient, so it also reaches their inbox. By default it is the administrator who installed the module.
 
+### Dashboard
+
+*Partner Monitor > Dashboard* is the module's first page.
+
+- **Filters:** status (Gold, Silver, Ready), country (several can be picked) and year first seen. They apply to every figure and chart, and are kept when opening a list and coming back.
+- **Key figures:** active partners, partners per status, countries, client references listed, and promotions and demotions in the last 30 days. Each opens the records behind it.
+- **Active partners by country:** Top 5 and Bottom 5 countries, one horizontal bar per country, stacked by status.
+- **Project size distribution:** the same Top 5 and Bottom 5 countries, stacked by average project size: < 5, 5-10, 11-25 and 25+ users.
+- **Every chart** has a tooltip, counts printed on the segments, a legend, a table view, and a click on a segment that opens those partners.
+
+The figures come from one method, `get_dashboard_data`, which runs a few grouped queries. The page is an OWL component (`static/src/dashboard`) with Chart.js, the charting library Odoo ships. Status and project size are ordered scales, so each uses a single hue in lightness steps, blue and orange respectively, and both have separate light and dark mode steps checked for contrast against the card surface.
+
+Choices made where the specification is open:
+
+- The Bottom 5 are the countries with the fewest partners among those with at least one. Equal counts are ordered by name.
+- Project size groups: under 5; 5 to 10; over 10 up to 25; over 25. A partner showing "0 users" is in "< 5".
+- "Year first seen" is the year this module first saw the partner (`first_seen_on`).
+
+### Reports
+
+*Partner Monitor > Reporting* has pivot and graph analyses of partners (country by status), status changes (month by promotion or demotion) and references (country by listed or removed). The partner, status change and reference lists can also switch to pivot and graph views, and partners can be grouped by year first seen and by project size.
+
 ## Resilient architecture
 
 Reading the whole directory takes hours: about 330 list pages, and about 4,600 partner pages the first time. Long-running server actions in Odoo get stopped, so the design assumes any job can be interrupted at any moment.
@@ -143,7 +165,7 @@ Reading the whole directory takes hours: about 330 list pages, and about 4,600 p
 python -m odoo -c /path/to/odoo.conf -d <test database> -i azk_odoo_partner_monitor -u azk_odoo_partner_monitor --test-tags /azk_odoo_partner_monitor --stop-after-init
 ```
 
-The tests cover the database rules, the computed fields, the partner form, the access rights of each role, the synchronisation rules and the scheduled jobs, including an interrupted job that continues without repeating work. The scraper tests use pages saved from odoo.com (see `tests/fixtures`) and a fake clock, so they run offline and instantly.
+The tests cover the database rules, the computed fields, the partner form, the access rights of each role, the synchronisation rules, the scheduled jobs (including an interrupted job that continues without repeating work), the dashboard figures and the upgrade script. One test compiles the backend styles, because a style error would otherwise only show in the browser. The scraper tests use pages saved from odoo.com (see `tests/fixtures`) and a fake clock, so they run offline and instantly.
 
 ## Documentation
 

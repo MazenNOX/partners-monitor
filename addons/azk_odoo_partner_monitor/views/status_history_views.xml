@@ -23,6 +23,7 @@
         <field name="arch" type="xml">
             <search>
                 <field name="partner_id"/>
+                <field name="country_id"/>
                 <filter name="promoted" string="Promoted" domain="[('change_type', '=', 'promoted')]"/>
                 <filter name="demoted" string="Demoted" domain="[('change_type', '=', 'demoted')]"/>
                 <filter name="initial" string="Initial" domain="[('change_type', '=', 'initial')]"/>
@@ -30,6 +31,7 @@
                 <filter name="change_date" string="Change Date" date="change_date"/>
                 <group>
                     <filter name="group_by_partner" string="Partner" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_by_country" string="Country" context="{'group_by': 'country_id'}"/>
                     <filter name="group_by_change_type" string="Change Type" context="{'group_by': 'change_type'}"/>
                     <filter name="group_by_change_date" string="Change Date" context="{'group_by': 'change_date'}"/>
                 </group>
@@ -40,6 +42,6 @@
     <record id="status_history_action" model="ir.actions.act_window">
         <field name="name">Status Changes</field>
         <field name="res_model">azk_odoo_partner_monitor.status.history</field>
-        <field name="view_mode">list</field>
+        <field name="view_mode">list,pivot,graph</field>
     </record>
 </odoo>

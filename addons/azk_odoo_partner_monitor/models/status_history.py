@@ -11,6 +11,8 @@ class PartnerMonitorStatusHistory(models.Model):
 
     partner_id = fields.Many2one(
         'azk_odoo_partner_monitor.partner', required=True, index=True, ondelete='cascade')
+    # Stored copy of the partner's country, so reports can group by country.
+    country_id = fields.Many2one(related='partner_id.country_id', store=True, string='Country')
     previous_status = fields.Selection(PARTNER_STATUSES)
     new_status = fields.Selection(PARTNER_STATUSES, required=True)
     change_date = fields.Date(required=True, default=fields.Date.context_today)

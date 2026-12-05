@@ -9,6 +9,14 @@ PARTNER_STATUSES = [
     ('gold', 'Gold'),
 ]
 
+# Groups of the average project size, as suggested by the assessment (in users).
+PROJECT_SIZE_BUCKETS = [
+    ('lt5', '< 5 users'),
+    ('5_10', '5-10 users'),
+    ('11_25', '11-25 users'),
+    ('gt25', '25+ users'),
+]
+
 
 class PartnerMonitorPartner(models.Model):
     _name = 'azk_odoo_partner_monitor.partner'
@@ -39,6 +47,9 @@ class PartnerMonitorPartner(models.Model):
         string='Largest Project (Users)', aggregator='max')
     average_project_size = fields.Float(
         string='Average Project (Users)', aggregator='avg')
+    project_size_bucket = fields.Selection(
+        PROJECT_SIZE_BUCKETS, string='Project Size', compute='_compute_project_size_bucket', store=True,
+        help="Group of the average project size. Stored, so it can be filtered and grouped in reports.")
     to_reprocess_references = fields.Boolean(
         string='To Reprocess', copy=False,
         help="The page of this partner must be scraped again.")
@@ -61,6 +72,19 @@ class PartnerMonitorPartner(models.Model):
         'UNIQUE(odoo_id)', 'A partner with this website ID already exists (it may be archived).')
     _odoo_id_positive = models.Constraint(
         'CHECK(odoo_id > 0)', 'The website ID must be greater than zero.')
+
+    @api.depends('average_project_size')
+    def _compute_project_size_bucket(self):
+        for partner in self:
+            size = partner.average_project_size or 0  # no figure on the website counts as 0
+            if size < 5:
+                partner.project_size_bucket = 'lt5'
+            elif size <= 10:
+                partner.project_size_bucket = '5_10'
+            elif size <= 25:
+                partner.project_size_bucket = '11_25'
+            else:
+                partner.project_size_bucket = 'gt25'
 
     @api.depends('reference_ids.is_active')
     def _compute_active_reference_count(self):
