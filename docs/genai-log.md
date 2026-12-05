@@ -113,3 +113,31 @@ Design decisions:
 - **Hanging test runs.** Twice, a test run waited minutes before exiting. The cause was a browser tab left open on the same port: its live connection kept the test server alive. Test runs now use their own port.
 
 **Mistake found and fixed:** a `git stash` meant to set aside one line also set aside all of the file's uncommitted changes. They were restored from the stash before continuing, and the before/after check was redone by editing the line instead.
+
+## Sprint 4: Scheduled jobs and recovery
+
+### Prompt 9
+
+> Commit Sprint 3 and start Sprint 4.
+
+**Output:** three scheduled jobs, run and error logs, the notification, a settings page, and 23 tests written before the code. Odoo 19's job runner (`ir.cron._run_job`) was read first, to design around its progress API: `_commit_progress` saves the work done so far, and a job that reports remaining work is rescheduled at once.
+
+The tests replace the website and Odoo's progress call, so they can simulate a job running out of time half-way and check that the next run continues without repeating work.
+
+**Live check:** the jobs ran on a test database against the live website. The server was killed after 19 countries. After the restart, the job continued with the 20th and read none of the first 19 again.
+
+**Problems found by the live check and fixed:**
+
+- **Two jobs collided.** The country job was already due and started one second before the daily job finished queuing countries. PostgreSQL rejected the second update of the same row ("could not serialize access due to concurrent update"). The job recovered by itself, but the error was counted as a failure. Serialization failures now end the job step without being counted, so Odoo reruns it with fresh data. A test covers it.
+- **Empty setting.** The default user to notify was set by an install hook, so databases that already had the module showed an empty setting. The default is now set from a data file on install and on every upgrade, only when no user is chosen.
+- **Settings action.** Odoo 19 rejects `target="inline"` on the settings action, so it was removed, following Odoo's own Fleet module.
+
+**Mistake found and fixed:** one test expected a run with an error and nothing read to end as "Done with Errors". By the rule it was testing, that is "Failed". The test now reads two countries first.
+
+### Prompt 10
+
+> The sync run says "Running" but the screen looks empty. *(with a screenshot)*
+
+**Output:** the database showed the run was working: 120 of 169 countries read, no errors, and partner pages waiting for the countries to finish. The only table on the screen was the error list, without a title, so "no errors" looked like "no progress". The run screen now shows the countries and partner pages still left, and has a titled Errors section that says "No errors so far".
+
+**Problem found and fixed:** the instructions said to press *Start Sync Now* right after upgrading, but the hourly job had already started a run. The button closed it and queued every country again, about 330 extra requests. The button now refuses while a run is going. A test covers it.

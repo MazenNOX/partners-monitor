@@ -54,6 +54,8 @@
                             <field name="average_project_size"/>
                             <field name="largest_project_size"/>
                             <field name="to_reprocess_references"/>
+                            <field name="references_checked_on"/>
+                            <field name="failed_attempts" invisible="not failed_attempts"/>
                         </group>
                     </group>
                     <notebook>

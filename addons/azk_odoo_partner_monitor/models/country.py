@@ -3,7 +3,7 @@ import logging
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
-from .utils import changed_values, notification, read_website
+from .utils import CONCURRENCY_ERRORS, MAX_FAILED_ATTEMPTS, changed_values, new_client, notification, read_website
 
 _logger = logging.getLogger(__name__)
 
@@ -34,6 +34,11 @@ class PartnerMonitorCountry(models.Model):
     partner_count = fields.Integer(
         string='Partners Saved', compute='_compute_partner_count',
         help="Number of active partners saved in this database.")
+    last_synced_on = fields.Datetime(string='Last Read', copy=False, readonly=True)
+    failed_attempts = fields.Integer(
+        copy=False, readonly=True,
+        help="Unsuccessful reads since the last success. The scheduled job stops trying after "
+             f"{MAX_FAILED_ATTEMPTS} and tries again with the next daily run.")
 
     _odoo_id_unique = models.Constraint(
         'UNIQUE(odoo_id)', 'A country with this website ID already exists.')
@@ -166,7 +171,7 @@ class PartnerMonitorCountry(models.Model):
             listed_ids = {card.odoo_id for card in result.partners}
             archived = self.partner_ids.filtered(lambda partner: partner.odoo_id not in listed_ids)
             archived.active = False
-        self.to_reprocess_partners = not complete
+        self.write({'to_reprocess_partners': not complete, 'last_synced_on': fields.Datetime.now()})
 
         summary = {
             'read': len(result.partners), 'created': len(created), 'updated': updated,
@@ -174,3 +179,64 @@ class PartnerMonitorCountry(models.Model):
         }
         _logger.info("%s: %s", self.name, summary)
         return summary
+
+    # ------------------------------------------------------------------
+    # Scheduled job: read the partners of every queued country
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _sync_queue_domain(self):
+        return [('to_reprocess_partners', '=', True), ('failed_attempts', '<', MAX_FAILED_ATTEMPTS)]
+
+    @api.model
+    def _sync_queue(self):
+        """Countries waiting to be read, least recently read first."""
+        return self.search(self._sync_queue_domain(), order='last_synced_on asc nulls first, id')
+
+    @api.model
+    def _cron_sync_countries(self):
+        """Read the queued countries one at a time, saving after each one.
+
+        If the job is stopped (time limit, restart, crash), every finished country is
+        already saved and unflagged, so the next run continues where this one stopped.
+        """
+        countries = self._sync_queue()
+        if not countries:
+            return
+        Cron = self.env['ir.cron']
+        Cron._commit_progress(remaining=len(countries))
+        run = self.env['azk_odoo_partner_monitor.sync.run']._current_or_new()
+        client = new_client()
+        for country in countries:
+            country._sync_partners_in_job(client, run)
+            if not Cron._commit_progress(1):
+                return  # out of time: Odoo starts this job again and the queue continues
+        if not self._sync_queue():
+            self.env.ref('azk_odoo_partner_monitor.cron_sync_references')._trigger()
+
+    def _sync_partners_in_job(self, client, run):
+        """Read one country. A failure is logged and counted, and never stops the job."""
+        self.ensure_one()
+        Error = self.env['azk_odoo_partner_monitor.sync.error']
+        try:
+            # Undo everything this country changed if anything goes wrong half-way.
+            with self.env.cr.savepoint():
+                summary = self._apply_partner_list(client.country_partners(self.odoo_id))
+        except CONCURRENCY_ERRORS:
+            raise  # Odoo runs the job again; the countries already finished stay saved
+        except Exception as error:  # noqa: BLE001 - one country must not stop the others
+            self.failed_attempts += 1
+            Error._log(run, 'country', error, country=self)
+            return
+        run.countries_read += 1
+        if not self.to_reprocess_partners:
+            self.failed_attempts = 0
+            return
+        # Read without error, but fewer partners than announced (section 3.1).
+        self.failed_attempts += 1
+        if self.failed_attempts >= MAX_FAILED_ATTEMPTS:
+            Error._log(run, 'country', self.env._(
+                "The website announces %(announced)s partners, but %(read)s were read, "
+                "after %(attempts)s attempts.",
+                announced=self.total_partner_count, read=summary['read'], attempts=self.failed_attempts,
+            ), country=self)

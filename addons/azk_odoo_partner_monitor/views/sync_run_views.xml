@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sync_run_view_list" model="ir.ui.view">
+        <field name="name">azk_odoo_partner_monitor.sync.run.list</field>
+        <field name="model">azk_odoo_partner_monitor.sync.run</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0">
+                <header>
+                    <button name="action_start_sync" type="object" string="Start Sync Now" display="always"
+                            class="btn-secondary" groups="azk_odoo_partner_monitor.group_manager"/>
+                </header>
+                <field name="started_on"/>
+                <field name="finished_on"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'running'"
+                       decoration-success="state == 'done'"
+                       decoration-warning="state == 'partial'"
+                       decoration-danger="state == 'failed'"/>
+                <field name="countries_read"/>
+                <field name="partner_pages_read"/>
+                <field name="error_count" string="Errors"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="sync_run_view_form" model="ir.ui.view">
+        <field name="name">azk_odoo_partner_monitor.sync.run.form</field>
+        <field name="model">azk_odoo_partner_monitor.sync.run</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <header>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="started_on"/>
+                            <field name="finished_on"/>
+                        </group>
+                        <group>
+                            <field name="countries_read"/>
+                            <field name="countries_left" invisible="state != 'running'"/>
+                            <field name="partner_pages_read"/>
+                            <field name="partner_pages_left" invisible="state != 'running'"/>
+                        </group>
+                    </group>
+                    <separator string="Errors"/>
+                    <div class="text-muted" invisible="error_count">No errors so far.</div>
+                    <field name="error_count" invisible="1"/>
+                    <field name="error_ids" invisible="not error_count">
+                        <list>
+                            <field name="create_date" string="When"/>
+                            <field name="step"/>
+                            <field name="country_id"/>
+                            <field name="partner_id"/>
+                            <field name="message"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="sync_run_action" model="ir.actions.act_window">
+        <field name="name">Sync Runs</field>
+        <field name="res_model">azk_odoo_partner_monitor.sync.run</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No sync has run yet</p>
+            <p>The sync runs every night. Administrators can start it now with "Start Sync Now".</p>
+        </field>
+    </record>
+
+    <record id="sync_error_view_list" model="ir.ui.view">
+        <field name="name">azk_odoo_partner_monitor.sync.error.list</field>
+        <field name="model">azk_odoo_partner_monitor.sync.error</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0">
+                <field name="create_date" string="When"/>
+                <field name="step"/>
+                <field name="country_id"/>
+                <field name="partner_id"/>
+                <field name="message"/>
+                <field name="run_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="sync_error_view_form" model="ir.ui.view">
+        <field name="name">azk_odoo_partner_monitor.sync.error.form</field>
+        <field name="model">azk_odoo_partner_monitor.sync.error</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="create_date" string="When"/>
+                            <field name="step"/>
+                            <field name="run_id"/>
+                        </group>
+                        <group>
+                            <field name="country_id"/>
+                            <field name="partner_id"/>
+                        </group>
+                    </group>
+                    <group string="Problem">
+                        <field name="message" nolabel="1" colspan="2"/>
+                    </group>
+                    <group string="Technical Details" invisible="not details">
+                        <field name="details" nolabel="1" colspan="2" class="font-monospace"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="sync_error_view_search" model="ir.ui.view">
+        <field name="name">azk_odoo_partner_monitor.sync.error.search</field>
+        <field name="model">azk_odoo_partner_monitor.sync.error</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="message"/>
+                <field name="country_id"/>
+                <field name="partner_id"/>
+                <filter name="country_list" string="Country List" domain="[('step', '=', 'country_list')]"/>
+                <filter name="country" string="Country Partners" domain="[('step', '=', 'country')]"/>
+                <filter name="partner" string="Partner References" domain="[('step', '=', 'partner')]"/>
+                <separator/>
+                <filter name="create_date" string="When" date="create_date"/>
+                <group>
+                    <filter name="group_by_run" string="Run" context="{'group_by': 'run_id'}"/>
+                    <filter name="group_by_step" string="Step" context="{'group_by': 'step'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="sync_error_action" model="ir.actions.act_window">
+        <field name="name">Sync Errors</field>
+        <field name="res_model">azk_odoo_partner_monitor.sync.error</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

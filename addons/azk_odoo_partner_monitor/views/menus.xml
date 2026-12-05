@@ -6,5 +6,12 @@
         <menuitem id="menu_country" action="country_action" sequence="20"/>
         <menuitem id="menu_reference" action="reference_action" sequence="30"/>
         <menuitem id="menu_status_history" action="status_history_action" sequence="40"/>
+        <menuitem id="menu_sync" name="Synchronization" sequence="50">
+            <menuitem id="menu_sync_run" action="sync_run_action" sequence="10"/>
+            <menuitem id="menu_sync_error" action="sync_error_action" sequence="20"/>
+        </menuitem>
+        <menuitem id="menu_configuration" name="Configuration" sequence="90" groups="base.group_system">
+            <menuitem id="menu_settings" action="res_config_settings_action" sequence="10"/>
+        </menuitem>
     </menuitem>
 </odoo>

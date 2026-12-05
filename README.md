@@ -4,7 +4,7 @@ Two Odoo 19 modules built for the Odoo Developer technical assessment.
 
 | Module | Exercise | Needs | Status |
 |---|---|---|---|
-| `azk_odoo_partner_monitor` | 1. Odoo Partner Monitor | Odoo 19 | In progress: models, screens, website reader and history tracking done. Scheduled jobs, error notifications, reports and dashboard pending |
+| `azk_odoo_partner_monitor` | 1. Odoo Partner Monitor | Odoo 19 | In progress: data model, website reader, history tracking, scheduled jobs and notifications done. Reports and dashboard pending |
 | `azk_dynamic_trial_balance` | 2. Dynamic Trial Balance | Odoo 19 **Enterprise** (`account_reports`) | Empty module, features pending |
 
 Exercise 3 (POS Enhancements) is not part of this submission. The assessment asks for two of the three exercises.
@@ -105,13 +105,45 @@ Status history rows are created in the partner's `create` and `write` methods, s
 
 **Buttons.** Administrators can run each step by hand: *Update Country List* (countries list), *Sync Partners* (country form) and *Sync References* (partner form).
 
+### Scheduled jobs
+
+| Job | When | What it does |
+|---|---|---|
+| Partner Monitor: Daily Sync | Every day at 02:00 | Updates the country list, queues every active country, and starts the next job |
+| Partner Monitor: Read Queued Countries | Started by the daily job; hourly as a fallback | Reads queued countries one at a time, then starts the next job |
+| Partner Monitor: Read Queued Partner Pages | Started when no country is queued; hourly as a fallback | Reads queued partner pages one at a time, then closes the run |
+
+*Synchronization > Sync Runs* shows each run: countries and partner pages read and still left, and its errors. Administrators can start a run with *Start Sync Now*; while a run is going, the button refuses, so countries are never queued twice. *Synchronization > Sync Errors* lists every problem with its technical details. Errors are also written to the server log.
+
+### Configuration
+
+*Partner Monitor > Configuration > Settings > Notify on Sync Problems*: the user who receives a message when a run finishes with errors. The message is posted as an internal note on the user's contact (Odoo keeps a user's chatter there) with the user as recipient, so it also reaches their inbox. By default it is the administrator who installed the module.
+
+## Resilient architecture
+
+Reading the whole directory takes hours: about 330 list pages, and about 4,600 partner pages the first time. Long-running server actions in Odoo get stopped, so the design assumes any job can be interrupted at any moment.
+
+**1. Resilience to interruptions.** The work is split into small units: one country, or one partner page. Each unit runs inside a savepoint. After each unit, the job commits and reports its progress with Odoo 19's `ir.cron._commit_progress()`. When the job's time is up, it returns. Odoo then reschedules it at once as "partially done". An interruption loses at most the unit in progress, and the savepoint guarantees that unit was not half-saved.
+
+**2. Recovering without repeating completed work.** The queue is stored in the database: the `to_reprocess_partners` flag on countries and the `to_reprocess_references` flag on partners. A unit clears its flag in the same commit that saves its data. After a crash or restart, the jobs pick up the flags that are still set. This was checked live: the server was killed after 19 countries, and after the restart it continued with the 20th, without reading any of the first 19 again.
+
+**3. Fetching only what changed.** The country list pages already contain each partner's status, figures and reference count, so they are read every day. A partner's own page is needed only for the reference names. It is read only when the partner's figures change, when its saved references do not match the announced count, or when it has not been read for 30 days (which catches one reference replacing another).
+
+**Failures.**
+- A failing unit is logged, counted and skipped; the job continues with the next one.
+- After 3 unsuccessful attempts, a unit is left for the next daily run.
+- A count that never matches the website after 3 attempts is reported as an error (section 3.1).
+- Serialization failures (another transaction changed the same rows) are not counted as failures: the job stops and Odoo runs it again with fresh data.
+- Only one page is requested at a time: the partner job waits until no country is queued.
+- A run that ends with errors notifies the configured user.
+
 ## Tests
 
 ```
 python -m odoo -c /path/to/odoo.conf -d <test database> -i azk_odoo_partner_monitor -u azk_odoo_partner_monitor --test-tags /azk_odoo_partner_monitor --stop-after-init
 ```
 
-The tests cover the database rules, the computed fields, the partner form and the access rights of each role. The scraper tests use pages saved from odoo.com (see `tests/fixtures`) and a fake clock, so they run offline and instantly.
+The tests cover the database rules, the computed fields, the partner form, the access rights of each role, the synchronisation rules and the scheduled jobs, including an interrupted job that continues without repeating work. The scraper tests use pages saved from odoo.com (see `tests/fixtures`) and a fake clock, so they run offline and instantly.
 
 ## Documentation
 

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.azk_odoo_partner_monitor</field>
+        <field name="model">res.config.settings</field>
+        <field name="priority" eval="95"/>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Partner Monitor" string="Partner Monitor" name="azk_odoo_partner_monitor"
+                     groups="azk_odoo_partner_monitor.group_manager">
+                    <block title="Synchronization" name="partner_monitor_sync">
+                        <setting string="Notify on Sync Problems"
+                                 help="This user receives a message when a sync finishes with errors.">
+                            <field name="partner_monitor_notify_user_id"/>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="res_config_settings_action" model="ir.actions.act_window">
+        <field name="name">Settings</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="context">{'module': 'azk_odoo_partner_monitor', 'bin_size': False}</field>
+    </record>
+</odoo>

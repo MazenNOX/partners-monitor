@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- 1. Once a day: update the country list and queue every country. -->
+    <record id="cron_daily_sync" model="ir.cron">
+        <field name="name">Partner Monitor: Daily Sync</field>
+        <field name="model_id" ref="model_azk_odoo_partner_monitor_sync_run"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_start_daily_sync()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="nextcall" eval="(DateTime.now() + timedelta(days=1)).strftime('%Y-%m-%d 02:00:00')"/>
+    </record>
+
+    <!-- 2. Reads queued countries. Started by job 1; the hourly schedule retries failures. -->
+    <record id="cron_sync_countries" model="ir.cron">
+        <field name="name">Partner Monitor: Read Queued Countries</field>
+        <field name="model_id" ref="model_azk_odoo_partner_monitor_country"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_sync_countries()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+    </record>
+
+    <!-- 3. Reads queued partner pages. Started by job 2; the hourly schedule retries failures. -->
+    <record id="cron_sync_references" model="ir.cron">
+        <field name="name">Partner Monitor: Read Queued Partner Pages</field>
+        <field name="model_id" ref="model_azk_odoo_partner_monitor_partner"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_sync_references()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+    </record>
+</odoo>

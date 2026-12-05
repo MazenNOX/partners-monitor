@@ -7,3 +7,7 @@ access_status_history_user,status history user,model_azk_odoo_partner_monitor_st
 access_status_history_manager,status history manager,model_azk_odoo_partner_monitor_status_history,group_manager,1,0,1,0
 access_reference_user,reference user,model_azk_odoo_partner_monitor_reference,group_user,1,0,0,0
 access_reference_manager,reference manager,model_azk_odoo_partner_monitor_reference,group_manager,1,1,1,1
+access_sync_run_user,sync run user,model_azk_odoo_partner_monitor_sync_run,group_user,1,0,0,0
+access_sync_run_manager,sync run manager,model_azk_odoo_partner_monitor_sync_run,group_manager,1,0,0,1
+access_sync_error_user,sync error user,model_azk_odoo_partner_monitor_sync_error,group_user,1,0,0,0
+access_sync_error_manager,sync error manager,model_azk_odoo_partner_monitor_sync_error,group_manager,1,0,0,1

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Runs on install and on every upgrade; it only sets a user when none is chosen yet. -->
+    <function model="azk_odoo_partner_monitor.sync.run" name="_init_notify_user"/>
+</odoo>

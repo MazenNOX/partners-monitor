@@ -1,6 +1,6 @@
 from odoo import api, fields, models
 
-from .utils import changed_values, notification, read_website
+from .utils import CONCURRENCY_ERRORS, MAX_FAILED_ATTEMPTS, changed_values, new_client, notification, read_website
 
 # From the lowest level to the highest: the order decides what counts as a promotion.
 PARTNER_STATUSES = [
@@ -49,6 +49,13 @@ class PartnerMonitorPartner(models.Model):
     active_reference_count = fields.Integer(
         string='References Saved', compute='_compute_active_reference_count',
         help="Number of listed references saved in this database.")
+    references_checked_on = fields.Date(
+        string='References Read On', copy=False, readonly=True,
+        help="Partner pages are read again when the figures change, or after 30 days.")
+    failed_attempts = fields.Integer(
+        copy=False, readonly=True,
+        help="Unsuccessful reads since the last success. The scheduled job stops trying after "
+             f"{MAX_FAILED_ATTEMPTS} and tries again with the next daily run.")
 
     _odoo_id_unique = models.Constraint(
         'UNIQUE(odoo_id)', 'A partner with this website ID already exists (it may be archived).')
@@ -146,9 +153,69 @@ class PartnerMonitorPartner(models.Model):
         # old record in the "only one listed copy" index.
         Reference.flush_model(['is_active'])
         created = Reference.create(to_create)
-        self.to_reprocess_references = not complete
+        self.write({'to_reprocess_references': not complete, 'references_checked_on': fields.Date.context_today(self)})
         return {'read': len(references), 'added': len(created), 'removed': len(removed)}
 
+
+    # ------------------------------------------------------------------
+    # Scheduled job: read the page of every queued partner
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _sync_queue_domain(self):
+        return [('to_reprocess_references', '=', True), ('failed_attempts', '<', MAX_FAILED_ATTEMPTS),
+                ('partner_url', '!=', False)]
+
+    @api.model
+    def _sync_queue(self):
+        """Partners whose page must be read, least recently read first."""
+        return self.search(self._sync_queue_domain(), order='references_checked_on asc nulls first, id')
+
+    @api.model
+    def _cron_sync_references(self):
+        """Read the queued partner pages one at a time, saving after each one."""
+        if self.env['azk_odoo_partner_monitor.country']._sync_queue():
+            return  # countries first, so only one page is ever requested at a time
+        Run = self.env['azk_odoo_partner_monitor.sync.run']
+        partners = self._sync_queue()
+        if not partners:
+            Run._current()._finish()
+            return
+        Cron = self.env['ir.cron']
+        Cron._commit_progress(remaining=len(partners))
+        run = Run._current_or_new()
+        client = new_client()
+        for partner in partners:
+            partner._sync_references_in_job(client, run)
+            if not Cron._commit_progress(1):
+                return  # out of time: Odoo starts this job again and the queue continues
+        if not self._sync_queue():
+            run._finish()
+
+    def _sync_references_in_job(self, client, run):
+        """Read one partner page. A failure is logged and counted, and never stops the job."""
+        self.ensure_one()
+        Error = self.env['azk_odoo_partner_monitor.sync.error']
+        try:
+            with self.env.cr.savepoint():
+                summary = self._apply_references(client.partner_references(self.partner_url))
+        except CONCURRENCY_ERRORS:
+            raise  # Odoo runs the job again; the partners already finished stay saved
+        except Exception as error:  # noqa: BLE001 - one partner must not stop the others
+            self.failed_attempts += 1
+            Error._log(run, 'partner', error, partner=self)
+            return
+        run.partner_pages_read += 1
+        if not self.to_reprocess_references:
+            self.failed_attempts = 0
+            return
+        self.failed_attempts += 1
+        if self.failed_attempts >= MAX_FAILED_ATTEMPTS:
+            Error._log(run, 'partner', self.env._(
+                "The website announces %(announced)s references, but %(read)s were read, "
+                "after %(attempts)s attempts.",
+                announced=self.total_references_count, read=summary['read'], attempts=self.failed_attempts,
+            ), partner=self)
 
 def _or_false(value):
     """Odoo stores False as an empty value: used for figures the website does not show."""

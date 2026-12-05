@@ -45,8 +45,10 @@
                             <field name="odoo_id" options="{'enable_formatting': false}"/>
                             <field name="total_partner_count"/>
                         </group>
-                        <group>
+                        <group string="Synchronization">
                             <field name="to_reprocess_partners"/>
+                            <field name="last_synced_on"/>
+                            <field name="failed_attempts" invisible="not failed_attempts"/>
                         </group>
                     </group>
                 </sheet>
