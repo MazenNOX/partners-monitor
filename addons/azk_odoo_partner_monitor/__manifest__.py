@@ -5,6 +5,7 @@
     'category': 'Productivity',
     'summary': 'Track official Odoo partners, their status and their references over time',
     'depends': ['mail'],
+    'external_dependencies': {'python': ['beautifulsoup4']},
     'data': [
         'security/security.xml',
         'security/ir.model.access.csv',

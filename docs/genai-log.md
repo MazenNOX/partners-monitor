@@ -70,3 +70,20 @@ Design decisions:
 | The history cannot be edited, even by administrators | It is a log |
 
 **Problem found and fixed:** a check in the browser showed cut-off column titles in the partner list, so they were shortened.
+
+## Sprint 2: Reading the website
+
+### Prompt 7
+
+> Commit Sprint 1 and start Sprint 2.
+
+**Output:** the `scraper` package (a polite HTTP client and HTML parsers), a command to try it, and 25 new tests. Before writing the parser, saved pages were studied to find stable markers: the status comes from a CSS class (`bg_gold`, `bg_silver`, `bg_ready`), not from translated text. The tests were written first, using trimmed copies of real pages and exact values read from those pages.
+
+**Findings that shaped the code:**
+
+- The empty-country fallback page has a pager of 230 pages, covering every partner. The scraper stops after the first page when none of the partners belong to the country.
+- Some partners have no star rating, so their retention rate is empty instead of zero.
+- The country list contains an "All Countries" item and industry filters, so only links of the exact form `/partners/country/<id>` with a count are used.
+- The site accepts an honest User-Agent, so the scraper does not pretend to be a browser.
+
+**Mistake found and fixed:** a quick check counted cards containing the text "0 Reference", which also matched "80 References". The parser reads numbers with regular expressions instead, and the tests include partners with 0, 1, 2 and 80 references.

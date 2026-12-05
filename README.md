@@ -4,7 +4,7 @@ Two Odoo 19 modules built for the Odoo Developer technical assessment.
 
 | Module | Exercise | Needs | Status |
 |---|---|---|---|
-| `azk_odoo_partner_monitor` | 1. Odoo Partner Monitor | Odoo 19 | In progress: models and screens done. Scraping, scheduled jobs, reports and dashboard pending |
+| `azk_odoo_partner_monitor` | 1. Odoo Partner Monitor | Odoo 19 | In progress: models, screens and website reader done. Saving scraped data, scheduled jobs, reports and dashboard pending |
 | `azk_dynamic_trial_balance` | 2. Dynamic Trial Balance | Odoo 19 **Enterprise** (`account_reports`) | Empty module, features pending |
 
 Exercise 3 (POS Enhancements) is not part of this submission. The assessment asks for two of the three exercises.
@@ -63,13 +63,34 @@ Additions to the specification:
 - **`odoo_id`** on countries and partners: the number used in odoo.com links. Records are matched by it, because names can change.
 - **`active`** on partners: a partner that leaves the website is archived, so its history is kept.
 
+### Reading the website
+
+The `scraper` package reads <https://www.odoo.com/partners> with `requests` and BeautifulSoup. It is plain Python, independent of Odoo:
+
+- `scraper/client.py` downloads pages: an honest User-Agent, a pause between requests, and retries with growing pauses on temporary errors (429 and 5xx), following `Retry-After`.
+- `scraper/parsers.py` turns the HTML into plain data. It raises `ParseError` when a page does not have the expected structure, rather than returning an empty result that would look like every partner had left.
+
+**Empty countries (section 3.2).** For a country without partners, the website shows partners from all countries instead. Their links lack the `?country_id=` parameter, so they are ignored, and only the first page is read: that fallback page has a pager covering every partner.
+
+**`robots.txt`.** Links containing `?country_id=` are disallowed. The scraper reads that parameter from the links on the page, but never requests a link with a query string; the same partner pages load without it.
+
+**Assumptions.** The pages are requested in English. The percentage next to the star rating is taken as the retention rate, because it has no label.
+
+To try it without Odoo, from the module's folder:
+
+```
+python -m scraper countries
+python -m scraper country 64
+python -m scraper partner https://www.odoo.com/partners/roayatec-17207720
+```
+
 ## Tests
 
 ```
 python -m odoo -c /path/to/odoo.conf -d <test database> -i azk_odoo_partner_monitor -u azk_odoo_partner_monitor --test-tags /azk_odoo_partner_monitor --stop-after-init
 ```
 
-The tests cover the database rules, the computed fields, the partner form and the access rights of each role.
+The tests cover the database rules, the computed fields, the partner form and the access rights of each role. The scraper tests use pages saved from odoo.com (see `tests/fixtures`) and a fake clock, so they run offline and instantly.
 
 ## Documentation
 
