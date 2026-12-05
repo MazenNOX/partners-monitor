@@ -1,4 +1,15 @@
+import logging
+
 from odoo import api, fields, models
+from odoo.exceptions import UserError
+
+from .utils import changed_values, notification, read_website
+
+_logger = logging.getLogger(__name__)
+
+# A country list with fewer than half of the countries we know is more likely a
+# broken page than a real change, so it is refused instead of archiving them.
+MIN_SHARE_OF_KNOWN_COUNTRIES = 0.5
 
 
 class PartnerMonitorCountry(models.Model):
@@ -46,3 +57,120 @@ class PartnerMonitorCountry(models.Model):
         action['domain'] = [('country_id', '=', self.id)]
         action['context'] = {'default_country_id': self.id}
         return action
+
+    # ------------------------------------------------------------------
+    # Synchronisation with odoo.com
+    # ------------------------------------------------------------------
+
+    def action_sync_country_list(self):
+        # Not an @api.model method: the list button calls it with the selected
+        # record IDs, which is an empty list when nothing is selected.
+        listings = read_website(self.env, lambda client: client.country_list())
+        summary = self._apply_country_list(listings)
+        return notification(
+            self.env._("Country list updated"),
+            self.env._("%(countries)s countries on the website: %(created)s new, %(archived)s archived.", **summary))
+
+    def action_sync_partners(self):
+        self.ensure_one()
+        result = read_website(self.env, lambda client: client.country_partners(self.odoo_id))
+        summary = self._apply_partner_list(result)
+        return notification(
+            self.env._("%s updated", self.name),
+            self.env._(
+                "%(read)s partners read: %(created)s new, %(updated)s updated, "
+                "%(status_changes)s status change(s), %(archived)s archived.", **summary))
+
+    @api.model
+    def _apply_country_list(self, listings):
+        """Save the country list read from the website.
+
+        New countries are created, known ones updated, and countries that are no
+        longer listed are archived together with their partners.
+        """
+        listed_ids = {listing.odoo_id for listing in listings}
+        active_countries = self.search([])
+        if len(listings) < len(active_countries) * MIN_SHARE_OF_KNOWN_COUNTRIES:
+            raise UserError(self.env._(
+                "The website lists only %(listed)s countries, but %(known)s are known. "
+                "Nothing was changed, because the page is probably incomplete.",
+                listed=len(listings), known=len(active_countries)))
+
+        known = self.with_context(active_test=False).search([('odoo_id', 'in', list(listed_ids))])
+        by_odoo_id = {country.odoo_id: country for country in known}
+        to_create = []
+        for listing in listings:
+            values = {'name': listing.name, 'total_partner_count': listing.partner_count, 'active': True}
+            country = by_odoo_id.get(listing.odoo_id)
+            if country is None:
+                to_create.append({**values, 'odoo_id': listing.odoo_id})
+            elif changes := changed_values(country, values):
+                country.write(changes)
+        created = self.create(to_create)
+
+        gone = active_countries.filtered(lambda country: country.odoo_id not in listed_ids)
+        gone.partner_ids.active = False
+        gone.active = False
+
+        # Section 3.1: a country whose announced count differs from what we saved must be read again.
+        listed = known | created
+        listed.filtered(lambda country: country.total_partner_count != country.partner_count).to_reprocess_partners = True
+
+        _logger.info("Country list: %s listed, %s new, %s archived.", len(listings), len(created), len(gone))
+        return {'countries': len(listings), 'created': len(created), 'archived': len(gone)}
+
+    def _apply_partner_list(self, result):
+        """Save the partners read from one country's pages.
+
+        Missing partners are archived only when the number read matches the number
+        the website announced. Otherwise the list may be incomplete, so the country
+        is flagged to be read again and nothing is archived.
+        """
+        self.ensure_one()
+        Partner = self.env['azk_odoo_partner_monitor.partner'].with_context(active_test=False)
+        cards = [card for card in result.partners if card.status]
+        skipped = len(result.partners) - len(cards)
+        if skipped:
+            _logger.warning("%s: %s partner(s) skipped because their status is unknown.", self.name, skipped)
+
+        existing = {partner.odoo_id: partner for partner in Partner.search(
+            [('odoo_id', 'in', [card.odoo_id for card in cards])])}
+        to_create, figures_changed, updated, status_changes = [], Partner, 0, 0
+        for card in cards:
+            values = Partner._values_from_card(card, self)
+            partner = existing.get(card.odoo_id)
+            if partner is None:
+                to_create.append({**values, 'odoo_id': card.odoo_id})
+                continue
+            changes = changed_values(partner, values)
+            if not changes:
+                continue
+            updated += 1
+            status_changes += 'current_status' in changes
+            if changes.keys() & Partner.FIGURES:
+                figures_changed |= partner
+            partner.write(changes)
+        created = Partner.create(to_create)
+
+        # Section 3.1: changed figures, or a reference count that differs from what we
+        # saved, mean the partner's own page must be read again.
+        seen = created | Partner.browse([existing[card.odoo_id].id for card in cards if card.odoo_id in existing])
+        figures_changed.to_reprocess_references = True
+        (seen - figures_changed).filtered(
+            lambda partner: partner.active_reference_count != partner.total_references_count
+        ).to_reprocess_references = True
+
+        complete = len(result.partners) == self.total_partner_count
+        archived = Partner
+        if complete:
+            listed_ids = {card.odoo_id for card in result.partners}
+            archived = self.partner_ids.filtered(lambda partner: partner.odoo_id not in listed_ids)
+            archived.active = False
+        self.to_reprocess_partners = not complete
+
+        summary = {
+            'read': len(result.partners), 'created': len(created), 'updated': updated,
+            'status_changes': status_changes, 'archived': len(archived), 'skipped': skipped,
+        }
+        _logger.info("%s: %s", self.name, summary)
+        return summary

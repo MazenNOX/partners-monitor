@@ -5,6 +5,10 @@
         <field name="model">azk_odoo_partner_monitor.country</field>
         <field name="arch" type="xml">
             <list>
+                <header>
+                    <button name="action_sync_country_list" type="object" string="Update Country List"
+                            display="always" class="btn-secondary" groups="azk_odoo_partner_monitor.group_manager"/>
+                </header>
                 <field name="name"/>
                 <field name="total_partner_count" sum="Total"/>
                 <field name="partner_count"/>
@@ -19,6 +23,11 @@
         <field name="model">azk_odoo_partner_monitor.country</field>
         <field name="arch" type="xml">
             <form>
+                <header>
+                    <button name="action_sync_partners" type="object" string="Sync Partners" class="btn-primary"
+                            groups="azk_odoo_partner_monitor.group_manager"
+                            help="Read this country's partners from odoo.com now"/>
+                </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
                         <button name="action_view_partners" type="object" class="oe_stat_button" icon="fa-handshake-o">

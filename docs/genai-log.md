@@ -87,3 +87,29 @@ Design decisions:
 - The site accepts an honest User-Agent, so the scraper does not pretend to be a browser.
 
 **Mistake found and fixed:** a quick check counted cards containing the text "0 Reference", which also matched "80 References". The parser reads numbers with regular expressions instead, and the tests include partners with 0, 1, 2 and 80 references.
+
+## Sprint 3: Saving data and tracking history
+
+### Prompt 8
+
+> Commit Sprint 2 and start Sprint 3.
+
+**Output:** sync methods on the country and partner models, the status history recorded in the partner's `create` and `write`, three buttons, and 26 tests written before the code. Checked end to end in the browser against the live website: 169 countries, Andorra's 2 partners, and 17 references for one of them. A manual status change and the next sync produced "promoted", then "demoted", history rows.
+
+Design decisions:
+
+| Decision | Reason |
+|---|---|
+| History is recorded in the model's `create` and `write` | No code path can forget it, including manual edits |
+| Only changed values are written | Unchanged partners are not rewritten every day |
+| Archive or remove only when counts match the website | A half-loaded page must never delete data |
+| Refuse a country list with fewer than half the known countries | More likely a broken page than a real change |
+| A removed reference that returns gets a new record | Both listing periods stay visible |
+
+**Problems found and fixed:**
+
+- **Reference listed again.** The test failed with a unique index violation. Odoo inserts new rows immediately but delays updates, so the old row was still "listed" in the database. Fixed by sending the removals to the database (`flush_model`) before inserting.
+- **Country list button.** It crashed in the browser even though its unit test passed, because the web client passes the (empty) selection to list buttons. The test now calls the method through `call_kw`, the way the web client does. It was confirmed to fail without the fix.
+- **Hanging test runs.** Twice, a test run waited minutes before exiting. The cause was a browser tab left open on the same port: its live connection kept the test server alive. Test runs now use their own port.
+
+**Mistake found and fixed:** a `git stash` meant to set aside one line also set aside all of the file's uncommitted changes. They were restored from the stash before continuing, and the before/after check was redone by editing the line instead.

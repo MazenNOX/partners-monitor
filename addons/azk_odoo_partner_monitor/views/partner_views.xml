@@ -27,6 +27,11 @@
         <field name="model">azk_odoo_partner_monitor.partner</field>
         <field name="arch" type="xml">
             <form>
+                <header>
+                    <button name="action_sync_references" type="object" string="Sync References" class="btn-primary"
+                            groups="azk_odoo_partner_monitor.group_manager" invisible="not partner_url"
+                            help="Read this partner's references from odoo.com now"/>
+                </header>
                 <sheet>
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
                     <field name="active" invisible="1"/>
@@ -45,6 +50,7 @@
                         <group string="Figures">
                             <field name="retention_rate"/>
                             <field name="total_references_count"/>
+                            <field name="active_reference_count"/>
                             <field name="average_project_size"/>
                             <field name="largest_project_size"/>
                             <field name="to_reprocess_references"/>
@@ -55,6 +61,7 @@
                             <field name="reference_ids">
                                 <list editable="bottom" decoration-muted="not is_active">
                                     <field name="name"/>
+                                    <field name="odoo_id" options="{'enable_formatting': false}" optional="hide"/>
                                     <field name="added_on"/>
                                     <field name="removed_on"/>
                                     <field name="is_active"/>

@@ -4,7 +4,7 @@ Two Odoo 19 modules built for the Odoo Developer technical assessment.
 
 | Module | Exercise | Needs | Status |
 |---|---|---|---|
-| `azk_odoo_partner_monitor` | 1. Odoo Partner Monitor | Odoo 19 | In progress: models, screens and website reader done. Saving scraped data, scheduled jobs, reports and dashboard pending |
+| `azk_odoo_partner_monitor` | 1. Odoo Partner Monitor | Odoo 19 | In progress: models, screens, website reader and history tracking done. Scheduled jobs, error notifications, reports and dashboard pending |
 | `azk_dynamic_trial_balance` | 2. Dynamic Trial Balance | Odoo 19 **Enterprise** (`account_reports`) | Empty module, features pending |
 
 Exercise 3 (POS Enhancements) is not part of this submission. The assessment asks for two of the three exercises.
@@ -83,6 +83,27 @@ python -m scraper countries
 python -m scraper country 64
 python -m scraper partner https://www.odoo.com/partners/roayatec-17207720
 ```
+
+### Saving data and tracking history
+
+| On the website | In Odoo |
+|---|---|
+| New country / partner | Created. A new partner gets today as `first_seen_on` and an "initial" history row |
+| Country no longer listed | Archived, with its partners |
+| Partner no longer listed | Archived, so its history is kept |
+| Partner changes status | Updated, with a "promoted" or "demoted" history row |
+| Partner listed under another country | Moved, and unarchived if needed |
+| New reference | Added as listed (`is_active`), with `added_on` |
+| Reference no longer listed | Kept, with `is_active` unset and `removed_on` |
+| Removed reference listed again | A new record, so both listing periods stay visible |
+
+Status history rows are created in the partner's `create` and `write` methods, so every status change is recorded, including manual edits. Only values that actually changed are written.
+
+**Safety rules.** Partners are archived, and references marked as removed, only when the number read equals the number announced by the website. Otherwise the result may be incomplete: nothing is removed and the record is flagged to be read again. A country list with fewer than half of the known countries is refused.
+
+**Validation flags (section 3.1).** `to_reprocess_partners` is set on a country whose announced partner count differs from the partners saved. `to_reprocess_references` is set on a partner whose figures changed, or whose saved references differ from the announced count.
+
+**Buttons.** Administrators can run each step by hand: *Update Country List* (countries list), *Sync Partners* (country form) and *Sync References* (partner form).
 
 ## Tests
 
