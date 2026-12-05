@@ -52,3 +52,21 @@ Prompts are lightly edited for clarity, and personal details are removed. Short 
 **Output:** an explanation of the manifest's `author` field, and the name added to both modules. Then the first installation.
 
 **Problem found and fixed:** the first install failed because PostgreSQL 19 on Windows rejects the locale combination Odoo uses for new databases. The cause was confirmed by reading Odoo's `_create_empty_database` and the locale of the failed database. The fix is a template database plus Odoo's own `db_template` setting, with no change to Odoo's code. The second install finished without warnings, and both modules were checked in the browser.
+
+## Sprint 1: Models and screens
+
+### Prompt 6
+
+> Go ahead with Sprint 1.
+
+**Output:** the four models, two roles, the screens and menus, and 13 tests. The tests were written first and failed because the models did not exist yet. Then the models were added until they passed.
+
+Design decisions:
+
+| Decision | Reason |
+|---|---|
+| Match records by the website's own ID | Names can change or repeat |
+| `change_type` is computed from the two statuses | It can never contradict them |
+| The history cannot be edited, even by administrators | It is a log |
+
+**Problem found and fixed:** a check in the browser showed cut-off column titles in the partner list, so they were shortened.

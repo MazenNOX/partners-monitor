@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="country_view_list" model="ir.ui.view">
+        <field name="name">azk_odoo_partner_monitor.country.list</field>
+        <field name="model">azk_odoo_partner_monitor.country</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="total_partner_count" sum="Total"/>
+                <field name="partner_count"/>
+                <field name="to_reprocess_partners"/>
+                <field name="odoo_id" options="{'enable_formatting': false}" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="country_view_form" model="ir.ui.view">
+        <field name="name">azk_odoo_partner_monitor.country.form</field>
+        <field name="model">azk_odoo_partner_monitor.country</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_partners" type="object" class="oe_stat_button" icon="fa-handshake-o">
+                            <field name="partner_count" widget="statinfo" string="Partners"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. Egypt"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="odoo_id" options="{'enable_formatting': false}"/>
+                            <field name="total_partner_count"/>
+                        </group>
+                        <group>
+                            <field name="to_reprocess_partners"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="country_view_search" model="ir.ui.view">
+        <field name="name">azk_odoo_partner_monitor.country.search</field>
+        <field name="model">azk_odoo_partner_monitor.country</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <filter name="to_reprocess" string="To Reprocess" domain="[('to_reprocess_partners', '=', True)]"/>
+                <separator/>
+                <filter name="inactive" string="Archived" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="country_action" model="ir.actions.act_window">
+        <field name="name">Countries</field>
+        <field name="res_model">azk_odoo_partner_monitor.country</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

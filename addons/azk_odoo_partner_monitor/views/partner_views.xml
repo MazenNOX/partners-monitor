@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="partner_view_list" model="ir.ui.view">
+        <field name="name">azk_odoo_partner_monitor.partner.list</field>
+        <field name="model">azk_odoo_partner_monitor.partner</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="country_id"/>
+                <field name="current_status" widget="badge"
+                       decoration-warning="current_status == 'gold'"
+                       decoration-info="current_status == 'silver'"
+                       decoration-success="current_status == 'ready'"/>
+                <field name="retention_rate" optional="show"/>
+                <field name="total_references_count" string="References" optional="show"/>
+                <field name="average_project_size" string="Avg. Users" optional="show"/>
+                <field name="largest_project_size" string="Max. Users" optional="show"/>
+                <field name="first_seen_on" optional="show"/>
+                <field name="to_reprocess_references" optional="hide"/>
+                <field name="odoo_id" options="{'enable_formatting': false}" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="partner_view_form" model="ir.ui.view">
+        <field name="name">azk_odoo_partner_monitor.partner.form</field>
+        <field name="model">azk_odoo_partner_monitor.partner</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. Acme Consulting"/></h1>
+                    </div>
+                    <group>
+                        <group string="Partner">
+                            <field name="country_id" options="{'no_create': True}"/>
+                            <field name="current_status"/>
+                            <field name="first_seen_on"/>
+                            <field name="odoo_id" options="{'enable_formatting': false}"/>
+                            <field name="partner_url" widget="url"/>
+                        </group>
+                        <group string="Figures">
+                            <field name="retention_rate"/>
+                            <field name="total_references_count"/>
+                            <field name="average_project_size"/>
+                            <field name="largest_project_size"/>
+                            <field name="to_reprocess_references"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page name="references" string="References">
+                            <field name="reference_ids">
+                                <list editable="bottom" decoration-muted="not is_active">
+                                    <field name="name"/>
+                                    <field name="added_on"/>
+                                    <field name="removed_on"/>
+                                    <field name="is_active"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page name="status_history" string="Status History">
+                            <field name="status_history_ids" readonly="1">
+                                <list no_open="1">
+                                    <field name="change_date"/>
+                                    <field name="previous_status"/>
+                                    <field name="new_status"/>
+                                    <field name="change_type" widget="badge"
+                                           decoration-success="change_type == 'promoted'"
+                                           decoration-danger="change_type == 'demoted'"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="partner_view_search" model="ir.ui.view">
+        <field name="name">azk_odoo_partner_monitor.partner.search</field>
+        <field name="model">azk_odoo_partner_monitor.partner</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="country_id"/>
+                <field name="reference_ids" string="Reference" filter_domain="[('reference_ids.name', 'ilike', self)]"/>
+                <filter name="gold" string="Gold" domain="[('current_status', '=', 'gold')]"/>
+                <filter name="silver" string="Silver" domain="[('current_status', '=', 'silver')]"/>
+                <filter name="ready" string="Ready" domain="[('current_status', '=', 'ready')]"/>
+                <separator/>
+                <filter name="first_seen_on" string="First Seen" date="first_seen_on"/>
+                <separator/>
+                <filter name="to_reprocess" string="To Reprocess" domain="[('to_reprocess_references', '=', True)]"/>
+                <separator/>
+                <filter name="inactive" string="Archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_by_country" string="Country" context="{'group_by': 'country_id'}"/>
+                    <filter name="group_by_status" string="Status" context="{'group_by': 'current_status'}"/>
+                    <filter name="group_by_first_seen" string="First Seen" context="{'group_by': 'first_seen_on'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="partner_action" model="ir.actions.act_window">
+        <field name="name">Partners</field>
+        <field name="res_model">azk_odoo_partner_monitor.partner</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

@@ -4,7 +4,7 @@ Two Odoo 19 modules built for the Odoo Developer technical assessment.
 
 | Module | Exercise | Needs | Status |
 |---|---|---|---|
-| `azk_odoo_partner_monitor` | 1. Odoo Partner Monitor | Odoo 19 | Empty module, features pending |
+| `azk_odoo_partner_monitor` | 1. Odoo Partner Monitor | Odoo 19 | In progress: models and screens done. Scraping, scheduled jobs, reports and dashboard pending |
 | `azk_dynamic_trial_balance` | 2. Dynamic Trial Balance | Odoo 19 **Enterprise** (`account_reports`) | Empty module, features pending |
 
 Exercise 3 (POS Enhancements) is not part of this submission. The assessment asks for two of the three exercises.
@@ -37,6 +37,39 @@ CREATE DATABASE odoo_template TEMPLATE template0 ENCODING 'UTF8'
 ```
 
 Then add `db_template = odoo_template` to `odoo.conf`.
+
+## Odoo Partner Monitor
+
+### Roles
+
+| Role | Can do |
+|---|---|
+| User: Read only | See all data |
+| Administrator | Also create, edit and delete. The status history can be added to, but not edited or deleted |
+
+The `admin` user is an administrator by default. Other users get a role under Settings > Users.
+
+### Data model
+
+| Model | Content |
+|---|---|
+| `azk_odoo_partner_monitor.country` | Countries listed on the website |
+| `azk_odoo_partner_monitor.partner` | Partners, with their current status and figures |
+| `azk_odoo_partner_monitor.status.history` | One row per status change |
+| `azk_odoo_partner_monitor.reference` | Client references, including removed ones |
+
+Additions to the specification:
+
+- **`odoo_id`** on countries and partners: the number used in odoo.com links. Records are matched by it, because names can change.
+- **`active`** on partners: a partner that leaves the website is archived, so its history is kept.
+
+## Tests
+
+```
+python -m odoo -c /path/to/odoo.conf -d <test database> -i azk_odoo_partner_monitor -u azk_odoo_partner_monitor --test-tags /azk_odoo_partner_monitor --stop-after-init
+```
+
+The tests cover the database rules, the computed fields, the partner form and the access rights of each role.
 
 ## Documentation
 

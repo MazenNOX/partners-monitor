@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_country_user,country user,model_azk_odoo_partner_monitor_country,group_user,1,0,0,0
+access_country_manager,country manager,model_azk_odoo_partner_monitor_country,group_manager,1,1,1,1
+access_partner_user,partner user,model_azk_odoo_partner_monitor_partner,group_user,1,0,0,0
+access_partner_manager,partner manager,model_azk_odoo_partner_monitor_partner,group_manager,1,1,1,1
+access_status_history_user,status history user,model_azk_odoo_partner_monitor_status_history,group_user,1,0,0,0
+access_status_history_manager,status history manager,model_azk_odoo_partner_monitor_status_history,group_manager,1,0,1,0
+access_reference_user,reference user,model_azk_odoo_partner_monitor_reference,group_user,1,0,0,0
+access_reference_manager,reference manager,model_azk_odoo_partner_monitor_reference,group_manager,1,1,1,1

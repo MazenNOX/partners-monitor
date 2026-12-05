@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- No form view: status changes are recorded by the module and never edited by hand. -->
+    <record id="status_history_view_list" model="ir.ui.view">
+        <field name="name">azk_odoo_partner_monitor.status.history.list</field>
+        <field name="model">azk_odoo_partner_monitor.status.history</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="change_date"/>
+                <field name="partner_id"/>
+                <field name="previous_status"/>
+                <field name="new_status"/>
+                <field name="change_type" widget="badge"
+                       decoration-success="change_type == 'promoted'"
+                       decoration-danger="change_type == 'demoted'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="status_history_view_search" model="ir.ui.view">
+        <field name="name">azk_odoo_partner_monitor.status.history.search</field>
+        <field name="model">azk_odoo_partner_monitor.status.history</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="partner_id"/>
+                <filter name="promoted" string="Promoted" domain="[('change_type', '=', 'promoted')]"/>
+                <filter name="demoted" string="Demoted" domain="[('change_type', '=', 'demoted')]"/>
+                <filter name="initial" string="Initial" domain="[('change_type', '=', 'initial')]"/>
+                <separator/>
+                <filter name="change_date" string="Change Date" date="change_date"/>
+                <group>
+                    <filter name="group_by_partner" string="Partner" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_by_change_type" string="Change Type" context="{'group_by': 'change_type'}"/>
+                    <filter name="group_by_change_date" string="Change Date" context="{'group_by': 'change_date'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="status_history_action" model="ir.actions.act_window">
+        <field name="name">Status Changes</field>
+        <field name="res_model">azk_odoo_partner_monitor.status.history</field>
+        <field name="view_mode">list</field>
+    </record>
+</odoo>

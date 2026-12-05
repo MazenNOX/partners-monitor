@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_root" name="Partner Monitor" groups="group_user" sequence="230"
+              web_icon="azk_odoo_partner_monitor,static/description/icon.png">
+        <menuitem id="menu_partner" action="partner_action" sequence="10"/>
+        <menuitem id="menu_country" action="country_action" sequence="20"/>
+        <menuitem id="menu_reference" action="reference_action" sequence="30"/>
+        <menuitem id="menu_status_history" action="status_history_action" sequence="40"/>
+    </menuitem>
+</odoo>
