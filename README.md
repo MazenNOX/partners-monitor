@@ -89,8 +89,8 @@ python -m scraper partner https://www.odoo.com/partners/roayatec-17207720
 | On the website | In Odoo |
 |---|---|
 | New country / partner | Created. A new partner gets today as `first_seen_on` and an "initial" history row |
-| Country no longer listed | Archived, with its partners |
-| Partner no longer listed | Archived, so its history is kept |
+| Country no longer listed | Archived, with its partners (as below) |
+| Partner no longer listed | Archived, so its history is kept. Its references are marked as removed, as its page left the website with it |
 | Partner changes status | Updated, with a "promoted" or "demoted" history row |
 | Partner listed under another country | Moved, and unarchived if needed |
 | New reference | Added as listed (`is_active`), with `added_on` |
@@ -103,7 +103,7 @@ Status history rows are created in the partner's `create` and `write` methods, s
 
 **Validation flags (section 3.1).** `to_reprocess_partners` is set on a country whose announced partner count differs from the partners saved. `to_reprocess_references` is set on a partner whose figures changed, or whose saved references differ from the announced count.
 
-**Buttons.** Administrators can run each step by hand: *Update Country List* (countries list), *Sync Partners* (country form) and *Sync References* (partner form).
+**Buttons.** Administrators can run each step by hand: *Update Country List* (countries list), *Sync Partners* (country form) and *Sync References* (partner form). The buttons are hidden from read-only users, and the server also checks the right to change the data before any sync, so a direct call to the server (RPC) is refused too.
 
 ### Scheduled jobs
 
@@ -113,7 +113,7 @@ Status history rows are created in the partner's `create` and `write` methods, s
 | Partner Monitor: Read Queued Countries | Started by the daily job; every 10 minutes as a fallback | Reads queued countries one at a time, then starts the next job |
 | Partner Monitor: Read Queued Partner Pages | Started when no country is queued; every 10 minutes as a fallback | Reads queued partner pages one at a time, then closes the run |
 
-*Synchronization > Sync Runs* shows each run: countries and partner pages read and still left, and its errors. Administrators can start a run with *Start Sync Now*; while a run is going, the button refuses, so countries are never queued twice. *Synchronization > Sync Errors* lists every problem with its technical details. Errors are also written to the server log.
+*Synchronization > Sync Runs* shows each run: countries and partner pages read and still left, and its errors. Administrators can start a run with *Start Sync Now*; while a run is going, the button refuses, so countries are never queued twice. The daily job saves its new run before reading the website, so the button sees it at once. If Odoo has switched the daily job off after repeated failures, the button says so instead of starting nothing. *Synchronization > Sync Errors* lists every problem with its technical details. Errors are also written to the server log.
 
 ### Configuration
 
@@ -145,11 +145,15 @@ Choices made where the specification is open:
 
 Reading the whole directory takes hours: about 330 list pages, and about 4,600 partner pages the first time. Long-running server actions in Odoo get stopped, so the design assumes any job can be interrupted at any moment.
 
-**1. Resilience to interruptions.** The work is split into small units: one country, or one partner page. Each unit runs inside a savepoint. After each unit, the job commits and reports its progress with Odoo 19's `ir.cron._commit_progress()`. When the job's time is up, it returns. Odoo then reschedules it at once as "partially done". An interruption loses at most the unit in progress, and the savepoint guarantees that unit was not half-saved. If a job is interrupted before it could reschedule itself, its 10-minute schedule starts it again; with an empty queue, that check is a single query.
+**1. Resilience to interruptions.** The work is split into small units: one country, or one partner page. Each unit runs inside a savepoint. After each unit, the job commits and reports its progress with Odoo 19's `ir.cron._commit_progress()`, which also answers how much of the run's time is left. Odoo gives a run 10 seconds but calls the job at least ten times, so the job checks the time before starting each unit and hands back as soon as it is used. Odoo then reschedules it at once as "partially done". An interruption loses at most the unit in progress, and the savepoint guarantees that unit was not half-saved. If a job is interrupted before it could reschedule itself, its 10-minute schedule starts it again; with an empty queue, that check is a single query.
 
 **2. Recovering without repeating completed work.** The queue is stored in the database: the `to_reprocess_partners` flag on countries and the `to_reprocess_references` flag on partners. A unit clears its flag in the same commit that saves its data. After a crash or restart, the jobs pick up the flags that are still set. This was checked live: the server was killed after 19 countries, and after the restart it continued with the 20th, without reading any of the first 19 again.
 
 **3. Fetching only what changed.** The country list pages already contain each partner's status, figures and reference count, so they are read every day. A partner's own page is needed only for the reference names. It is read only when the partner's figures change, when its saved references do not match the announced count, or when it has not been read for 30 days (which catches one reference replacing another).
+
+**Time limits.** Odoo stops a scheduled job that runs longer than its time limit (120 seconds by default, `limit_time_real_cron`). On a server without workers, it restarts the whole server. So no run may get near it: each unit has 60 seconds, after which its next request or retry is not attempted and the unit fails like an unreachable page. A run therefore lasts at most about 100 seconds: its 10 seconds, plus one unit, plus one request still in progress. A server that also runs other long jobs can raise `limit_time_real_cron`.
+
+**Politeness across runs.** The pause between two requests is kept by a pacer shared by the whole server process, so it also holds between job runs, and two jobs running at the same time cannot send requests together.
 
 **Failures.**
 - A failing unit is logged, counted and skipped; the job continues with the next one.
@@ -259,15 +263,85 @@ Expected trial balance for last year (2025 when installed in 2026), posted entri
 
 The previous year's income and expenses (12,000 of sales, 2,000 of rent) appear in the initial balance of *Undistributed Profits/Losses*, as in Odoo's own report. With *Include Unposted Entries*, Account Receivable and Product Sales each move by 1,100 more, and Expenses and Account Payable by 500. The cancelled entry never appears.
 
-## Tests
+## Testing
+
+### Running the tests
 
 ```
-python -m odoo -c /path/to/odoo.conf -d <test database> -i azk_odoo_partner_monitor -u azk_odoo_partner_monitor --test-tags /azk_odoo_partner_monitor --stop-after-init
+python -m odoo -c /path/to/odoo.conf -d <test database> -i azk_odoo_partner_monitor,azk_dynamic_trial_balance --test-tags /azk_odoo_partner_monitor,/azk_dynamic_trial_balance --stop-after-init
 ```
 
-The tests cover the database rules, the computed fields, the partner form, the access rights of each role, the synchronisation rules, the scheduled jobs (including an interrupted job that continues without repeating work), the dashboard figures and the upgrade script. One test compiles the backend styles, because a style error would otherwise only show in the browser.
+Use a separate database: the tests run in transactions that are rolled back, but installing the modules adds demo data.
 
-For the Dynamic Trial Balance, the tests cover the form's defaults, rules and help texts, the access rights, and the demo dataset (its structure, its known bank balances, and that creating it twice changes nothing). The report tests create the demo dataset in the test company and compare every figure with the table above: posted entries, unposted entries, journal and analytic filters, a shorter period, and that every line adds up (end = initial + period, balance = debit - credit). The option tests cover prefixes, zero lines, both hierarchy modes and levels, prefixes with hierarchy, and the currency variant (currency lines, symbols, totals). The export tests read the generated Excel file back (headings, numbers and formats, indentation, only-parent groups, currency amounts) and check the HTML page that becomes the PDF (company, period, options, headings, a known figure); the PDF file itself requires wkhtmltopdf. The scraper tests use pages saved from odoo.com (see `tests/fixtures`) and a fake clock, so they run offline and instantly.
+### Strategy
+
+- **Tests first.** Each feature's tests were written before its code and seen failing for the expected reason. When a bug was found, a test that reproduces it was added before the fix. The fixes from the final code review were checked by switching each one off: a test then fails.
+- **No network in tests.** The scraper is tested against pages saved from odoo.com (`tests/fixtures`) and with a fake clock, so retries and pauses run instantly. Odoo's test runner also blocks outgoing requests.
+- **A known dataset for the accounting figures.** The trial balance tests create the demo dataset in a fresh test company and compare every figure with the table in the *Demo data* section. That table was worked out by hand and matches Odoo's own Trial Balance.
+- **Behaviour Odoo controls is tested through Odoo.** List buttons are called the way the web client calls them (`call_kw`). Scheduled jobs are run with Odoo's progress call replaced, to simulate a job running out of time. The Excel export is generated and read back, and the backend styles are compiled.
+- **Checked in a real browser and a real server**, on top of the automated tests. That covers every screen, both themes of the dashboard, the downloads, and a scheduled sync that was stopped and restarted.
+- **A clean install**, following this README on a new database with demo data, with all tests passing.
+
+### Automated tests
+
+| Module | Tests | What they cover |
+|---|---:|---|
+| Odoo Partner Monitor | 121 | Database rules and access rights; the HTML parsers and the HTTP client (retries, pauses, the empty-country case); saving data and history (new, changed and removed partners and references, safety rules); scheduled jobs (interruption and resumption, time limits, failures, retry limit, notifications, concurrency); dashboard figures; the upgrade script; style compilation |
+| Dynamic Trial Balance | 51 | The form (defaults, rules, help texts, access); the demo dataset; every figure of the report for posted and unposted entries, journals, analytic accounts and a shorter period; prefixes, zero lines, both hierarchy modes and levels; the currency variant; the Excel file and the PDF page |
+
+### Manual testing steps
+
+**Odoo Partner Monitor**
+
+1. Open *Partner Monitor*: the dashboard opens. On an empty database it says no partners have been synced yet.
+2. *Synchronization > Sync Runs > Start Sync Now*. Within a minute a run appears as *Running*, showing countries read and left. *Countries* fills in, with *Last Read* and the reprocess flag clearing country by country.
+3. Stop the server while the run is going, then start it again. The run continues with the next country, and countries already read are not read again.
+4. Open a country and click *Sync Partners*, then a partner and click *Sync References*.
+5. Change a partner's status by hand, then sync its country again. *Status Changes* shows a promotion and a demotion.
+6. On the dashboard, filter by status, country and year. Hover and click the bars, switch a chart to its table, and come back from a list through the breadcrumb: the filters are kept.
+7. *Configuration > Settings*: choose the user to notify. A run that ends with errors posts a note to that user.
+
+**Dynamic Trial Balance** (on a database with the demo data)
+
+1. *Accounting > Reporting > Dynamic Trial Balance*. Set the dates to last year, 1 January to 31 December, and click *Preview*. Compare with the table in *Demo data*.
+2. Tick *Include Unposted Entries*: Account Receivable and Product Sales grow by 1,100. The cancelled entry never appears.
+3. Choose the Bank journal, then the Sales Department analytic account, and check that only their journal items remain.
+4. Type the prefixes `4` and `6`: only 400000, 611000, 612000 and 630000 remain, and the total is theirs.
+5. Tick *Hierarchy and Subtotals*: Bank sits five group levels deep. Then *Hierarchy Only Parents* with levels 1 and 2.
+6. Tick *Show Amount Currency*: Account Receivable splits into EUR (5,000.00 €) and USD, and Account Payable shows GBP.
+7. In the preview, change the prefixes, the hierarchy and the report variant from the filter bar. Reloading the page reopens the report with the options chosen in the form.
+8. Click *XLSX* and *PDF* from the form and from the preview. *PDF* needs wkhtmltopdf.
+
+## Status
+
+Both exercises are complete. Exercise 3 (Point of Sale) was not chosen: the assessment asks for two of the three exercises.
+
+Known limitations:
+
+- **PDF.** Exports require wkhtmltopdf on the server, as for any Odoo PDF.
+- **First sync.** It reads about 330 list pages and, the first time only, about 4,600 partner pages, one at a time with a pause between requests, so it takes several hours. Daily syncs read the list pages and only the partner pages that changed.
+- **Announced counts.** The number of partners announced for a country comes from the country list read at 02:00. If a partner joins or leaves that country before the country is read, the counts differ: the country is read again, and after 3 attempts the difference is reported as an error, with nothing archived. The next day's list corrects it.
+- **Website changes.** The scraper depends on the HTML of odoo.com. A changed page makes the sync report errors instead of saving wrong data, and the parsers are the only code to update.
+- **Demo data.** The trial balance demo data is added to the main company, and only if it has a chart of accounts. Odoo's own accounting demo data gives it one.
+- **Preview reload.** Reloading the preview page brings back the options chosen in the form, not the later changes made in the filter bar. Odoo does the same for any report it opens with given options, such as its *Open General Ledger* link.
+- **Upgrade scripts.** `migrations/19.0.1.1.0` in each module upgrades databases that had the first development version (19.0.1.0.0): it shortens the queue jobs' interval and adds the trial balance demo data. A new installation does not run them.
+
+## Assumptions
+
+Where the specification leaves a choice open:
+
+| Exercise | Assumption |
+|---|---|
+| 1 | The screens, filters and pivots of the missing "original specification" were designed for this module. |
+| 1 | The percentage shown next to a partner's star rating is its retention rate; the website gives it no label. |
+| 1 | Pages are requested in English. Countries, partners and references are matched by the ID in their odoo.com link, not by name. |
+| 1 | A partner no longer listed is archived, keeping its history. A reference listed again after removal gets a new record, so both periods stay visible. |
+| 1 | The notification is posted on the chosen user's contact, where Odoo keeps a user's chatter, with the user as recipient. |
+| 1 | *Year First Seen* is the year this module first saw the partner. Project size groups: under 5; 5 to 10; over 10 up to 25; over 25 users. |
+| 2 | *Start Date* and *End Date* were added. Journals and analytic accounts accept several values. |
+| 2 | *Hierarchy and Subtotals* and *Hierarchy Only Parents* are exclusive. |
+| 2 | Debit and credit of the initial and end balances are the totals of each side (all debits and all credits up to that date), as Odoo computes them; Balance is the net amount. |
+| 2 | Account prefixes select the accounts displayed. *Show Amount Currency* opens a report variant grouped by account and currency. |
 
 ## Documentation
 

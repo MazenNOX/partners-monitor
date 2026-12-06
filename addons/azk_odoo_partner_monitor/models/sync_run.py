@@ -7,7 +7,7 @@ from markupsafe import Markup
 from odoo import SUPERUSER_ID, api, fields, models
 from odoo.tools import format_datetime
 
-from .utils import CONCURRENCY_ERRORS, REFERENCE_CHECK_DAYS, new_client, notification
+from .utils import CONCURRENCY_ERRORS, REFERENCE_CHECK_DAYS, check_can_sync, new_client, notification
 
 _logger = logging.getLogger(__name__)
 
@@ -68,13 +68,22 @@ class PartnerMonitorSyncRun(models.Model):
 
     def action_start_sync(self):
         # Not an @api.model method: the list button passes the (empty) selection.
+        check_can_sync(self.env)
         if self._current():
             # Starting again would queue every country a second time.
             return notification(
                 self.env._("A sync is already running"),
                 self.env._("Wait for it to finish. Open it to see how many countries and pages are left."),
                 kind='warning')
-        self.env.ref('azk_odoo_partner_monitor.cron_daily_sync')._trigger()
+        cron = self.env.ref('azk_odoo_partner_monitor.cron_daily_sync')
+        if not cron.sudo().active:
+            # Odoo switches a job off after repeated failures; a trigger would do nothing.
+            return notification(
+                self.env._("The daily sync is switched off"),
+                self.env._("An administrator can switch on the scheduled action \"%s\" in "
+                           "Settings > Technical > Scheduled Actions.", cron.sudo().name),
+                kind='warning')
+        cron._trigger()
         return notification(
             self.env._("Sync started"),
             self.env._("The sync runs in the background. Follow it here; it can take several hours."))
@@ -88,6 +97,8 @@ class PartnerMonitorSyncRun(models.Model):
         """Update the country list, then queue the work for the two other jobs."""
         self._current()._finish()
         run = self.create({})
+        # Saved at once, so "Start Sync Now" sees it while the country list is read.
+        self.env['ir.cron']._commit_progress()
         Country = self.env['azk_odoo_partner_monitor.country']
         Partner = self.env['azk_odoo_partner_monitor.partner']
         try:

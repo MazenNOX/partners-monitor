@@ -79,6 +79,12 @@ class TestCountryListSync(SyncCommon):
         self.assertFalse(self.partner.active)
         self.assertTrue(kept.active)
 
+    def test_references_of_partners_in_a_removed_country_are_no_longer_listed(self):
+        reference = self.Reference.create({'partner_id': self.partner.id, 'name': 'Client', 'odoo_id': 1})
+        self.Country.create({'name': 'Keptland', 'odoo_id': 900000003})
+        self.Country._apply_country_list([CountryListing(900000003, 'Keptland', 0)])
+        self.assertEqual((reference.is_active, reference.removed_on), (False, self.today))
+
     def test_country_that_comes_back_is_reactivated(self):
         self.country.active = False
         self.Country._apply_country_list([CountryListing(900000001, 'Testland', 1)])
@@ -133,6 +139,13 @@ class TestPartnerListSync(SyncCommon):
         self.country._apply_partner_list(listing(card(900000002, 'Replacement')))
         self.assertFalse(self.partner.active)
         self.assertFalse(self.country.to_reprocess_partners)
+
+    def test_references_of_an_archived_partner_are_no_longer_listed(self):
+        # Its page left the website with it: reports must not count its references as listed.
+        reference = self.Reference.create({'partner_id': self.partner.id, 'name': 'Client', 'odoo_id': 1})
+        self.country._apply_partner_list(listing(card(900000002, 'Replacement')))
+        self.assertFalse(self.partner.active)
+        self.assertEqual((reference.is_active, reference.removed_on), (False, self.today))
 
     def test_nothing_is_archived_when_the_list_looks_incomplete(self):
         self.country.total_partner_count = 3  # the website announced 3, we read 1

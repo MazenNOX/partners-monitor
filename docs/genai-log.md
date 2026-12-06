@@ -243,3 +243,31 @@ Odoo's export code was read first. The PDF is an HTML page printed by wkhtmltopd
 
 - **Excel layout.** Odoo 19 writes the account code and name in separate columns. The first Excel tests assumed one column and failed although the numbers were right; they now read rows by content.
 - **PDF in the browser.** It failed because wkhtmltopdf is not installed on the development machine (the server traceback shows `FileNotFoundError`). Odoo's own Trial Balance PDF fails the same way there, so this is an environment requirement, documented in the README.
+
+## Sprint 10: Final checks and review
+
+Continued from prompt 13.
+
+**Output:** a clean install, an independent review, fixes for the review's confirmed findings, and the README's testing, status and assumptions sections.
+
+- **Clean install.** Both modules were installed with demo data on a new database, following the README, and all tests passed there.
+- **Independent review.** A separate AI agent reviewed the code against the assessment PDF and Odoo's source. It was given the code, not my conclusions. Each of its 11 findings was checked against Odoo's source, and with a test or an experiment, before anything was changed.
+
+**Confirmed and fixed (each with a test that fails when the fix is switched off):**
+
+- **Job time limit.** Odoo calls a job at least ten times per run, so a run could exceed Odoo's 120-second limit, and on a server without workers that restarts the whole server. Jobs now check the time before each unit, and each unit has 60 seconds.
+- **Pause between requests.** Each job run made a new client, so the pause was lost from one run to the next. One pacer is now shared by the server process.
+- **Access.** The sync buttons were hidden from read-only users, but the methods could still be called directly. The server now checks the right to change the data first.
+- **References of archived partners** were still counted as listed in the reference reports. They are now marked removed when their partner is archived.
+- **Start Sync Now.** A new run is saved before the website is read, and the button warns when Odoo has switched the daily job off.
+- **Preview with journal groups.** The report screen selected the first journal group instead of the chosen journals. The preview now asks Odoo not to reset them, as Odoo's own links do.
+
+**Not changed:**
+
+- **Demo data skipped for a company with a country.** Not reproduced: a new database whose company is in Egypt got the demo data, because Odoo's accounting demo gives the main company a chart of accounts first.
+- **Gross initial and end debit and credit.** Kept as Odoo computes them, and stated in the README's assumptions.
+- **Announced counts read once a day, and upgrade scripts.** Documented in the README's status section.
+- **Preview reload.** Checked in the browser: a reload brings back the form's options, not later filter-bar changes. This is how Odoo treats any report opened with given options, so it is documented rather than changed.
+
+**Also found:** the Partner Monitor tests ran while modules were still loading. On a test database that also had Accounting, creating users failed on a column Accounting adds. The tests now run after loading, like the trial balance tests.
+

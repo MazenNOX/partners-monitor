@@ -131,6 +131,19 @@ class TestPreview(TrialBalanceCommon):
         self.assertEqual([journal['id'] for journal in options['journals']
                           if journal.get('model') == 'account.journal' and journal['selected']], bank_journal.ids)
 
+    def test_preview_keeps_the_chosen_journals_with_journal_groups(self):
+        # With journal groups (multi-ledger), the report screen selects the first group when
+        # it opens, unless told not to; the PDF and Excel buttons would then disagree with it.
+        bank_journal = self.dataset['moves']['collection'].journal_id
+        self.env['account.journal.group'].create({'name': 'Ledger without bank', 'company_id': self.env.company.id,
+                                                  'excluded_journal_ids': [(6, 0, bank_journal.ids)]})
+        action = self.wizard(journal_ids=[(6, 0, bank_journal.ids)]).action_preview()
+        # What the report screen asks for when it opens.
+        options = self.report.get_options({**action['params']['options'], 'is_opening_report': True})
+        self.assertEqual([journal['id'] for journal in options['journals']
+                          if journal.get('model') == 'account.journal' and journal['selected']], bank_journal.ids)
+        self.assertFalse(options.get('selected_journal_groups'))
+
     def test_skip_zero_balance_uses_the_report_option(self):
         self.assertTrue(self.wizard(skip_zero_balance=True)._get_report_options()['hide_0_lines'])
         self.assertFalse(self.wizard()._get_report_options()['hide_0_lines'])

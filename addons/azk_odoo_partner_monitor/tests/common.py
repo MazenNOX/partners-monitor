@@ -1,6 +1,9 @@
-from odoo.tests import TransactionCase
+from odoo.tests import TransactionCase, tagged
 
 
+# After every module is loaded: on a database that also has Accounting, records created
+# while modules are still loading would miss the columns Accounting adds.
+@tagged('post_install', '-at_install')
 class PartnerMonitorCommon(TransactionCase):
 
     @classmethod

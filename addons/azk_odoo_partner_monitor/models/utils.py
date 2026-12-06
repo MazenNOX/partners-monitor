@@ -2,7 +2,7 @@
 from odoo.exceptions import UserError
 from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 
-from ..scraper.client import FetchError, OdooWebsiteClient
+from ..scraper.client import FetchError, OdooWebsiteClient, Pacer
 from ..scraper.parsers import ParseError
 
 # Another transaction changed the same rows. Not a real failure: the scheduled job must
@@ -15,9 +15,26 @@ MAX_FAILED_ATTEMPTS = 3
 REFERENCE_CHECK_DAYS = 30
 
 
+# Time for one country (all its pages) or one partner page. With Odoo's 10 seconds per
+# job run, a run stays under Odoo's default 120 second limit for scheduled jobs.
+ITEM_TIME_LIMIT = 60  # seconds
+
+# One per server process: the pause between requests holds across job runs.
+_PACER = Pacer()
+
+
 def new_client():
     """The website client used by the module, in one place so tests can replace it."""
-    return OdooWebsiteClient()
+    return OdooWebsiteClient(pacer=_PACER)
+
+
+def check_can_sync(env):
+    """Only users who may change the data may sync it.
+
+    The sync buttons are hidden from the other users; this check also refuses calls
+    made directly to the server (RPC), before anything is read from the website.
+    """
+    env['azk_odoo_partner_monitor.country'].check_access('write')
 
 
 def changed_values(record, values):

@@ -3,7 +3,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from odoo import fields
-from odoo.tests import TransactionCase
+from odoo.tests import TransactionCase, tagged
 
 MIGRATION = Path(__file__).parent.parent / 'migrations' / '19.0.1.1.0' / 'post-migrate.py'
 QUEUE_JOBS = ('cron_sync_countries', 'cron_sync_references')
@@ -16,6 +16,7 @@ def load_migration():
     return module
 
 
+@tagged('post_install', '-at_install')
 class TestQueueJobInterval(TransactionCase):
 
     def jobs(self):

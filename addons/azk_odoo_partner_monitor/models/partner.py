@@ -1,6 +1,9 @@
 from odoo import api, fields, models
 
-from .utils import CONCURRENCY_ERRORS, MAX_FAILED_ATTEMPTS, changed_values, new_client, notification, read_website
+from .utils import (
+    CONCURRENCY_ERRORS, ITEM_TIME_LIMIT, MAX_FAILED_ATTEMPTS, changed_values, check_can_sync, new_client,
+    notification, read_website,
+)
 
 # From the lowest level to the highest: the order decides what counts as a promotion.
 PARTNER_STATUSES = [
@@ -138,8 +141,19 @@ class PartnerMonitorPartner(models.Model):
             'total_references_count': _or_false(card.references_count),
         }
 
+    def _archive_unlisted(self):
+        """Archive partners that the website no longer lists.
+
+        Their page left the website with them, so their listed references are marked
+        removed: reports then count only the references listed on the website today.
+        """
+        self.reference_ids.filtered('is_active').write(
+            {'is_active': False, 'removed_on': fields.Date.context_today(self)})
+        self.active = False
+
     def action_sync_references(self):
         self.ensure_one()
+        check_can_sync(self.env)
         references = read_website(self.env, lambda client: client.partner_references(self.partner_url or ''))
         summary = self._apply_references(references)
         return notification(
@@ -206,10 +220,12 @@ class PartnerMonitorPartner(models.Model):
             Run._current()._finish()
             return
         Cron = self.env['ir.cron']
-        Cron._commit_progress(remaining=len(partners))
+        if not Cron._commit_progress(remaining=len(partners)):
+            return  # this run's time is used: Odoo runs the job again straight away
         run = Run._current_or_new()
         client = new_client()
         for partner in partners:
+            client.set_time_limit(ITEM_TIME_LIMIT)
             partner._sync_references_in_job(client, run)
             if not Cron._commit_progress(1):
                 return  # out of time: Odoo starts this job again and the queue continues

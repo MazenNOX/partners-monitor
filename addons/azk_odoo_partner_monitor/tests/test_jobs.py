@@ -1,5 +1,5 @@
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from psycopg2.errors import SerializationFailure
 
@@ -7,6 +7,7 @@ from odoo.service.model import call_kw
 from odoo.tests import new_test_user
 from odoo.tools import mute_logger
 
+from ..models.utils import ITEM_TIME_LIMIT
 from ..scraper.client import FetchError
 from ..scraper.parsers import CountryListing, Reference
 from .test_sync import CLIENT, SyncCommon, card, listing
@@ -36,10 +37,12 @@ class JobsCommon(SyncCommon):
 
         self.budget = None
         self.saved_items = 0
+        self.commits = 0
         self.triggered = []
 
         def commit_progress(cron, processed=0, *, remaining=None, deactivate=False):
             self.saved_items += processed
+            self.commits += 1
             out_of_time = self.budget is not None and self.saved_items >= self.budget
             return 0.0 if out_of_time else float('inf')
 
@@ -91,6 +94,25 @@ class TestDailyRun(JobsCommon):
 
     def test_start_button_does_not_start_a_second_run(self):
         self.Run.create({})  # a run is still going
+        action = call_kw(self.Run, 'action_start_sync', [[]], {})
+        self.assertEqual(self.triggered, [])
+        self.assertEqual(action['params']['type'], 'warning')
+
+    def test_the_new_run_is_saved_before_the_website_is_read(self):
+        # Otherwise "Start Sync Now" would not see it while the country list loads.
+        commits_before_reading = []
+
+        def country_list():
+            commits_before_reading.append(self.commits)
+            return [CountryListing(900000001, 'Testland', 1)]
+
+        self.client.country_list.side_effect = country_list
+        self.Run._cron_start_daily_sync()
+        self.assertGreaterEqual(commits_before_reading[0], 1)
+
+    def test_start_button_warns_when_the_daily_job_is_switched_off(self):
+        # Odoo switches a job off after repeated failures; a trigger would then do nothing.
+        self.cron('cron_daily_sync').active = False
         action = call_kw(self.Run, 'action_start_sync', [[]], {})
         self.assertEqual(self.triggered, [])
         self.assertEqual(action['params']['type'], 'warning')
@@ -151,6 +173,18 @@ class TestCountryJob(JobsCommon):
         self.Country._cron_sync_countries()
         self.assertEqual(self.client.country_partners.call_count, 2)
         self.assertFalse(self.queued.filtered('to_reprocess_partners'))
+
+    def test_a_call_with_no_time_left_starts_no_country(self):
+        # Odoo calls a job at least ten times per run. Once the run's time is used, a call
+        # must hand back at once: a run that lasts too long is killed by Odoo.
+        self.budget = 0
+        self.Country._cron_sync_countries()
+        self.client.country_partners.assert_not_called()
+        self.assertEqual(len(self.queued.filtered('to_reprocess_partners')), 2)
+
+    def test_each_country_has_a_time_limit(self):
+        self.Country._cron_sync_countries()
+        self.assertEqual(self.client.set_time_limit.call_args_list, [call(ITEM_TIME_LIMIT)] * 2)
 
     def test_a_country_that_keeps_failing_is_left_for_tomorrow_after_three_attempts(self):
         self.other.to_reprocess_partners = False
@@ -223,6 +257,16 @@ class TestPartnerJob(JobsCommon):
         self.partner.partner_url = False
         self.Partner._cron_sync_references()
         self.client.partner_references.assert_not_called()
+
+    def test_a_call_with_no_time_left_reads_no_page(self):
+        self.budget = 0
+        self.Partner._cron_sync_references()
+        self.client.partner_references.assert_not_called()
+        self.assertTrue(self.partner.to_reprocess_references)
+
+    def test_each_partner_page_has_a_time_limit(self):
+        self.Partner._cron_sync_references()
+        self.assertEqual(self.client.set_time_limit.call_args_list, [call(ITEM_TIME_LIMIT)])
 
     def test_one_failing_partner_is_logged_and_retried(self):
         self.client.partner_references.side_effect = FetchError('HTTP 503')

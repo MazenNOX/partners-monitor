@@ -99,11 +99,15 @@ class DynamicTrialBalanceWizard(models.TransientModel):
     def action_preview(self):
         """Open the report on screen, in Odoo's report view, with the chosen options."""
         report = self._get_report()
+        options = self._get_report_options()
+        # The report screen selects the first journal group (multi-ledger) when it opens,
+        # unless told not to: keep the journals chosen here, as Odoo's own links do.
+        options['not_reset_journals_filter'] = True
         action = self.env['ir.actions.actions']._for_xml_id(PREVIEW_ACTION)
         action.update({
             'name': report.name,
             'context': {'report_id': report.id},
-            'params': {'options': self._get_report_options(), 'ignore_session': True},
+            'params': {'options': options, 'ignore_session': True},
         })
         return action
 

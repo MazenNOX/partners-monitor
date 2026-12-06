@@ -5,7 +5,8 @@ import requests
 
 from odoo.tests.common import BaseCase
 
-from ..scraper.client import BASE_URL, USER_AGENT, FetchError, OdooWebsiteClient
+from ..models.utils import new_client
+from ..scraper.client import BASE_URL, USER_AGENT, FetchError, OdooWebsiteClient, Pacer
 
 FIXTURES = Path(__file__).parent / 'fixtures'
 
@@ -60,6 +61,35 @@ class TestClient(BaseCase):
         client.get('/partners')
         client.get('/partners')
         self.assertEqual(self.clock.sleeps, [1.0])
+
+    def test_clients_sharing_a_pacer_keep_the_pause_between_them(self):
+        # Each job run makes a new client: the pause must also hold from one run to the next.
+        clock, pacer = FakeClock(), Pacer()
+        session = Mock(spec=requests.Session)
+        session.get.return_value = fake_response()
+        for _run in range(2):
+            OdooWebsiteClient(session=session, pacer=pacer, sleep=clock.sleep, clock=clock.monotonic).get('/partners')
+        self.assertEqual(clock.sleeps, [1.0])
+
+    def test_the_module_shares_one_pacer_per_server_process(self):
+        self.assertIs(new_client().pacer, new_client().pacer)
+
+    def test_a_slow_page_fails_at_the_time_limit(self):
+        # Jobs give each country or partner a time limit, so Odoo never has to kill the job.
+        client = self.make_client([fake_response(status=503)] * 4)
+        client.set_time_limit(12)
+        with self.assertRaisesRegex(FetchError, 'time limit'):
+            client.get('/partners')
+        self.assertEqual(self.session.get.call_count, 2)
+        self.assertEqual(self.clock.sleeps, [5.0])  # the second pause (10 s) would pass the limit
+
+    def test_no_request_starts_after_the_time_limit(self):
+        client = self.make_client([fake_response(), fake_response()])
+        client.set_time_limit(0.5)
+        client.get('/partners')
+        with self.assertRaisesRegex(FetchError, 'time limit'):
+            client.get('/partners')  # the 1 second pause ends after the limit
+        self.assertEqual(self.session.get.call_count, 1)
 
     def test_retries_temporary_errors_with_growing_pauses(self):
         client = self.make_client([

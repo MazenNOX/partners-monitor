@@ -3,7 +3,10 @@ import logging
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
-from .utils import CONCURRENCY_ERRORS, MAX_FAILED_ATTEMPTS, changed_values, new_client, notification, read_website
+from .utils import (
+    CONCURRENCY_ERRORS, ITEM_TIME_LIMIT, MAX_FAILED_ATTEMPTS, changed_values, check_can_sync, new_client,
+    notification, read_website,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -70,6 +73,7 @@ class PartnerMonitorCountry(models.Model):
     def action_sync_country_list(self):
         # Not an @api.model method: the list button calls it with the selected
         # record IDs, which is an empty list when nothing is selected.
+        check_can_sync(self.env)
         listings = read_website(self.env, lambda client: client.country_list())
         summary = self._apply_country_list(listings)
         return notification(
@@ -78,6 +82,7 @@ class PartnerMonitorCountry(models.Model):
 
     def action_sync_partners(self):
         self.ensure_one()
+        check_can_sync(self.env)
         result = read_website(self.env, lambda client: client.country_partners(self.odoo_id))
         summary = self._apply_partner_list(result)
         return notification(
@@ -114,7 +119,7 @@ class PartnerMonitorCountry(models.Model):
         created = self.create(to_create)
 
         gone = active_countries.filtered(lambda country: country.odoo_id not in listed_ids)
-        gone.partner_ids.active = False
+        gone.partner_ids._archive_unlisted()
         gone.active = False
 
         # Section 3.1: a country whose announced count differs from what we saved must be read again.
@@ -170,7 +175,7 @@ class PartnerMonitorCountry(models.Model):
         if complete:
             listed_ids = {card.odoo_id for card in result.partners}
             archived = self.partner_ids.filtered(lambda partner: partner.odoo_id not in listed_ids)
-            archived.active = False
+            archived._archive_unlisted()
         self.write({'to_reprocess_partners': not complete, 'last_synced_on': fields.Datetime.now()})
 
         summary = {
@@ -204,10 +209,15 @@ class PartnerMonitorCountry(models.Model):
         if not countries:
             return
         Cron = self.env['ir.cron']
-        Cron._commit_progress(remaining=len(countries))
+        # Odoo calls a job at least ten times per run, but gives the run only ten seconds:
+        # once they are used, hand back before starting a country. Odoo runs the job again
+        # straight away, after giving the other jobs their turn.
+        if not Cron._commit_progress(remaining=len(countries)):
+            return
         run = self.env['azk_odoo_partner_monitor.sync.run']._current_or_new()
         client = new_client()
         for country in countries:
+            client.set_time_limit(ITEM_TIME_LIMIT)
             country._sync_partners_in_job(client, run)
             if not Cron._commit_progress(1):
                 return  # out of time: Odoo starts this job again and the queue continues

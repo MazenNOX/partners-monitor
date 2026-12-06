@@ -1,8 +1,12 @@
+from unittest.mock import patch
+
 from odoo.exceptions import AccessError
+from odoo.service.model import call_kw
 from odoo.tests import new_test_user
 from odoo.tools import mute_logger
 
 from .common import PartnerMonitorCommon
+from .test_sync import CLIENT
 
 
 class TestAccess(PartnerMonitorCommon):
@@ -41,3 +45,24 @@ class TestAccess(PartnerMonitorCommon):
             change.new_status = 'gold'
         with self.assertRaises(AccessError):
             change.unlink()
+
+    @mute_logger('odoo.addons.base.models.ir_model')
+    def test_user_cannot_start_a_sync_through_the_api(self):
+        # The sync buttons are hidden from users. The server also refuses direct calls
+        # (RPC), before anything is read from the website.
+        calls = [
+            ('azk_odoo_partner_monitor.sync.run', 'action_start_sync', []),
+            ('azk_odoo_partner_monitor.country', 'action_sync_country_list', []),
+            ('azk_odoo_partner_monitor.country', 'action_sync_partners', self.country.ids),
+            ('azk_odoo_partner_monitor.partner', 'action_sync_references', self.partner.ids),
+        ]
+        with patch(CLIENT) as client:
+            for model, method, ids in calls:
+                with self.subTest(method=method), self.assertRaises(AccessError):
+                    call_kw(self.env[model].with_user(self.user), method, [ids], {})
+        client.assert_not_called()
+
+    def test_manager_can_start_a_sync(self):
+        Run = self.env['azk_odoo_partner_monitor.sync.run'].with_user(self.manager)
+        action = call_kw(Run, 'action_start_sync', [[]], {})
+        self.assertEqual(action['tag'], 'display_notification')
