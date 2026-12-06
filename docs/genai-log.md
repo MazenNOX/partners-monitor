@@ -170,3 +170,30 @@ Continued from prompt 11.
 - **Dark mode test.** Setting the theme cookie had no effect; reading `web_enterprise` showed the user's own theme preference wins, so the test user's preference was used instead.
 
 **Mistake found and fixed:** two expected numbers in a new test were wrong (9 Gold partners, not 8, after the test's two status changes). They were corrected before the code was written.
+
+## Sprint 6: Trial balance options and demo data
+
+### Prompt 12
+
+> Start Exercise 2.
+
+**Output:** the options form, the account prefix tags, the demo dataset, a menu next to Odoo's Trial Balance, and 19 tests written before the code. Odoo's chart template helper, accounting groups, test base class and demo loading were read first.
+
+Design decisions:
+
+| Decision | Reason |
+|---|---|
+| Demo data created in Python, not XML | Account IDs depend on the company |
+| Demo entries dated last year and the year before | All entries are in the past and can be posted, and the year shows only this data |
+| The help texts are tested word for word | The specification gives them exactly |
+| One dictionary (`_get_report_filters`) carries the options | Preview, PDF and Excel will all read the same values |
+
+**Checks:**
+
+- The expected figures, worked out by hand from the eleven entries, were compared with Odoo's own Trial Balance on the same data; every line matched.
+- The module was installed on a brand-new database and upgraded on an existing one, and the tests passed on both.
+
+**Problems found and fixed:**
+
+- **Demo tests skipped.** On the upgraded test database the demo tests were skipped. Odoo loads demo files only on first install, so a one-time upgrade script now creates the data on databases that already had the module.
+- **Menu invisible.** A browser check found the menu missing: the administrator had Invoicing rights only. The module now depends on the Accounting app (`accountant`), which brings the report engine and the accounting reports menu. Upgrading installed it automatically.

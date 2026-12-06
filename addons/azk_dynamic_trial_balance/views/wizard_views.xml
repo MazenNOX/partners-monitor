@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="wizard_view_form" model="ir.ui.view">
+        <field name="name">azk_dynamic_trial_balance.wizard.form</field>
+        <field name="model">azk_dynamic_trial_balance.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Dynamic Trial Balance">
+                <field name="company_id" invisible="1"/>
+                <group>
+                    <group string="Period">
+                        <field name="date_from"/>
+                        <field name="date_to"/>
+                    </group>
+                    <group string="Options">
+                        <field name="posted_entries"/>
+                        <field name="include_unposted"/>
+                        <field name="hierarchy_subtotals"/>
+                        <field name="hierarchy_only_parents"/>
+                        <field name="account_level" widget="radio" options="{'horizontal': true}"
+                               invisible="not hierarchy_only_parents" required="hierarchy_only_parents"/>
+                    </group>
+                </group>
+                <group>
+                    <group string="Filters">
+                        <field name="account_prefix_ids" widget="many2many_tags" options="{'no_open': True}"
+                               placeholder="All accounts, or type a prefix such as 10"/>
+                        <field name="journal_ids" widget="many2many_tags" options="{'no_create': True}"
+                               placeholder="All journals"/>
+                        <field name="analytic_account_ids" widget="many2many_tags" options="{'no_create': True}"
+                               placeholder="All analytic accounts" groups="analytic.group_analytic_accounting"/>
+                    </group>
+                    <group string="Display">
+                        <field name="skip_zero_balance"/>
+                        <field name="show_amount_currency"/>
+                    </group>
+                </group>
+                <footer>
+                    <button string="Close" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="wizard_action" model="ir.actions.act_window">
+        <field name="name">Dynamic Trial Balance</field>
+        <field name="res_model">azk_dynamic_trial_balance.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <!-- Next to Odoo's own Trial Balance: Accounting > Reporting > Ledgers. -->
+    <menuitem id="menu_dynamic_trial_balance" name="Dynamic Trial Balance" action="wizard_action"
+              parent="account_reports.account_reports_audit_menu" sequence="15"
+              groups="account.group_account_readonly"/>
+</odoo>

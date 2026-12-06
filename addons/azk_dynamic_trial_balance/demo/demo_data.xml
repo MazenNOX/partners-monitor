@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Runs when the module is installed with demo data. Databases that already had the
+         module get the same data from migrations/19.0.1.1.0/post-migrate.py. -->
+    <function model="azk_dynamic_trial_balance.demo" name="_create_demo_data"/>
+</odoo>

@@ -5,7 +5,7 @@ Two Odoo 19 modules built for the Odoo Developer technical assessment.
 | Module | Exercise | Needs | Status |
 |---|---|---|---|
 | `azk_odoo_partner_monitor` | 1. Odoo Partner Monitor | Odoo 19 | Done: all parts of the specification |
-| `azk_dynamic_trial_balance` | 2. Dynamic Trial Balance | Odoo 19 **Enterprise** (`account_reports`) | Empty module, features pending |
+| `azk_dynamic_trial_balance` | 2. Dynamic Trial Balance | Odoo 19 **Enterprise** (Accounting app) | In progress: options form and demo data done. Report calculation, preview, PDF and Excel pending |
 
 Exercise 3 (POS Enhancements) is not part of this submission. The assessment asks for two of the three exercises.
 
@@ -159,13 +159,75 @@ Reading the whole directory takes hours: about 330 list pages, and about 4,600 p
 - Only one page is requested at a time: the partner job waits until no country is queued.
 - A run that ends with errors notifies the configured user.
 
+## Dynamic Trial Balance
+
+The module depends on `accountant`, the Enterprise Accounting app. That app brings `account_reports`, Odoo's report engine, and gives accounting users the *Reporting > Ledgers* menu, where this report sits next to Odoo's own Trial Balance.
+
+### Options
+
+*Accounting > Reporting > Dynamic Trial Balance* opens a form (a transient model) with:
+
+| Option | Meaning |
+|---|---|
+| Start Date, End Date | The period. Default: start of the fiscal year to today |
+| Posted Entries | Always included |
+| Include Unposted Entries | Adds draft entries; cancelled entries are never included |
+| Hierarchy and Subtotals | Accounts under their account groups, with subtotals |
+| Hierarchy Only Parents | Only the account groups, down to *Account Level Up To* (1 to 5), which is shown only with this option |
+| Accounts | Account code prefixes, entered as tags; empty means all accounts |
+| Journals, Analytic Accounts | Several can be chosen; empty means all |
+| Skip Zero Balance | Hides accounts with no initial balance and no movement |
+| Show Amount Currency | One line per account and transaction currency |
+
+The help texts are the ones given in the specification.
+
+Choices made where the specification is open:
+
+- **Dates.** The field list has no dates, but a trial balance needs a period, so *Start Date* and *End Date* were added.
+- **Journals and Analytic Accounts.** Several can be chosen: the help text says "select specific journals", and Odoo's own report works that way.
+- **Hierarchy modes.** *Hierarchy and Subtotals* and *Hierarchy Only Parents* are exclusive: one shows the accounts and the other hides them. Ticking one unticks the other.
+
+### Demo data
+
+On a database with demo data, the module adds a known dataset to the main company:
+
+- **Account groups.** Three branches go five levels deep, for example *1 Assets > 10 Current Assets > 101 Cash and Bank > 1014 Bank and Payments > 10140 Bank Accounts*.
+- **Two departments** as analytic accounts.
+- **EUR and GBP rates.**
+- **Eleven journal entries:**
+  - in the year before last (opening balances) and last year (the activity);
+  - in three journals and three currencies;
+  - 8 posted, 2 draft and 1 cancelled;
+  - with one analytic distribution split 60/40.
+
+The data is created by `models/demo.py` through the ORM, because account IDs depend on the company. Databases that installed the module before the demo data existed get it from a one-time upgrade script.
+
+Expected trial balance for last year (2025 when installed in 2026), posted entries only. Odoo's own Trial Balance gives the same figures.
+
+| Account | Initial balance | Debit | Credit | End balance |
+|---|---:|---:|---:|---:|
+| 101401 Bank | 48,000 | 8,000 | 4,000 | 52,000 |
+| 121000 Account Receivable | 12,000 | 5,500 | 8,000 | 9,500 |
+| 211000 Account Payable | 0 | 0 | 2,500 | -2,500 |
+| 301000 Capital | -50,000 | 0 | 0 | -50,000 |
+| 400000 Product Sales | 0 | 0 | 5,500 | -5,500 |
+| 611000 Purchase of Equipments | 0 | 2,500 | 0 | 2,500 |
+| 612000 Rent | 0 | 1,000 | 0 | 1,000 |
+| 630000 Salary Expenses | 0 | 3,000 | 0 | 3,000 |
+| 999999 Undistributed Profits/Losses | -10,000 | 0 | 0 | -10,000 |
+| **Total** | **0** | **20,000** | **20,000** | **0** |
+
+The previous year's income and expenses (12,000 of sales, 2,000 of rent) appear in the initial balance of *Undistributed Profits/Losses*, as in Odoo's own report. With *Include Unposted Entries*, Account Receivable and Product Sales each move by 1,100 more, and Expenses and Account Payable by 500. The cancelled entry never appears.
+
 ## Tests
 
 ```
 python -m odoo -c /path/to/odoo.conf -d <test database> -i azk_odoo_partner_monitor -u azk_odoo_partner_monitor --test-tags /azk_odoo_partner_monitor --stop-after-init
 ```
 
-The tests cover the database rules, the computed fields, the partner form, the access rights of each role, the synchronisation rules, the scheduled jobs (including an interrupted job that continues without repeating work), the dashboard figures and the upgrade script. One test compiles the backend styles, because a style error would otherwise only show in the browser. The scraper tests use pages saved from odoo.com (see `tests/fixtures`) and a fake clock, so they run offline and instantly.
+The tests cover the database rules, the computed fields, the partner form, the access rights of each role, the synchronisation rules, the scheduled jobs (including an interrupted job that continues without repeating work), the dashboard figures and the upgrade script. One test compiles the backend styles, because a style error would otherwise only show in the browser.
+
+For the Dynamic Trial Balance, the tests cover the form's defaults, rules and help texts, the access rights, and the demo dataset (its structure, its known bank balances, and that creating it twice changes nothing). The scraper tests use pages saved from odoo.com (see `tests/fixtures`) and a fake clock, so they run offline and instantly.
 
 ## Documentation
 
