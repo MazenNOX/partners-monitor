@@ -89,9 +89,38 @@ class TestOptions(TrialBalanceCommon):
         self.assertFalse([name for name in names if name[:6].isdigit()], "no account lines")
 
     def test_prefix_and_hierarchy_together(self):
+        self.env.company.totals_below_sections = False
         names = [name for model, name, _values in self.rows(
             hierarchy_subtotals=True, account_prefix_ids=[Command.create({'name': '63'})])]
         self.assertEqual(names, ['6 Expenses', '63 Salaries', '630000 Salary Expenses', 'Total'])
+
+    def test_subtotals_below_groups_when_the_company_wants_them(self):
+        # With "totals below sections" (an Accounting setting), Odoo shows an opened group's
+        # figures on a total line under it, and leaves the group line itself empty.
+        self.env.company.totals_below_sections = True
+        rows = self.rows(hierarchy_subtotals=True, account_prefix_ids=[Command.create({'name': '63'})])
+        self.assertEqual([name for _model, name, _values in rows], [
+            '6 Expenses', '63 Salaries', '630000 Salary Expenses', 'Total 63 Salaries', 'Total 6 Expenses', 'Total'])
+        values = {name: figures for _model, name, figures in rows}
+        self.assertEqual(values['Total 6 Expenses'], values['6 Expenses'])
+        self.assertEqual(values['Total 6 Expenses'][6:9], (3000, 0, 3000))
+        self.assertEqual(values['Total'][6:9], (3000, 0, 3000))
+
+    def test_only_parents_shows_the_figures_of_the_deepest_groups(self):
+        # The deepest groups have nothing under them: they must not be shown as opened,
+        # or Odoo leaves their figures out, waiting for a total line below.
+        self.env.company.totals_below_sections = True
+        report, lines = self.lines(hierarchy_only_parents=True, account_level='2')
+        by_name = {line['name']: line for line in lines}
+        self.assertFalse(by_name['10 Current Assets']['unfolded'])
+        self.assertTrue(by_name['1 Assets']['unfolded'])
+        # The group's total closes it: after its subgroups, before the next group.
+        names = [line['name'] for line in lines]
+        inside = lines[names.index('1 Assets') + 1:names.index('Total 1 Assets')]
+        self.assertIn('10 Current Assets', [line['name'] for line in inside])
+        self.assertEqual({line['parent_id'] for line in inside}, {by_name['1 Assets']['id']})
+        self.assertEqual(names[names.index('Total 1 Assets') + 1], '2 Liabilities')
+        self.assertEqual(names[-1], 'Total')
 
     # Amount currency
 

@@ -4,6 +4,8 @@ from collections import defaultdict
 from odoo import api, fields, models
 from odoo.tools import SQL, format_date
 
+from odoo.addons.account_reports.models.account_report import LINE_ID_HIERARCHY_DELIMITER
+
 HIERARCHY_MODES = ('none', 'subtotals', 'parents')
 MAX_LEVEL = 5
 
@@ -95,6 +97,7 @@ class DynamicTrialBalanceReportHandler(models.AbstractModel):
                 lines = report._create_hierarchy(lines, options)
                 if settings['hierarchy'] == 'parents':
                     lines = self._keep_groups_up_to(report, lines, settings.get('account_level') or 1)
+                lines = self._add_group_totals(report, options, lines)
 
         self._show_currency_amounts(report, lines)
         return lines
@@ -140,12 +143,34 @@ class DynamicTrialBalanceReportHandler(models.AbstractModel):
 
     @api.model
     def _is_total(self, report, line):
-        """The report's own total line. With the currency variant, each account section can
-        have a "Total <account>" line of its own: its parent is the account line."""
+        """The report's own total line. Accounts (in the currency variant) and groups can
+        have a "Total <name>" line of their own: its parent is the account or the group."""
         if report._parse_line_id(line['id'])[-1][0] != 'total':
             return False
         parent = line.get('parent_id')
-        return not parent or report._get_model_info_from_id(parent)[0] != 'account.account'
+        return not parent or report._get_model_info_from_id(parent)[0] not in ('account.account', 'account.group')
+
+    @api.model
+    def _add_group_totals(self, report, options, lines):
+        """Put a "Total <group>" line under each opened group, as Odoo does for its sections.
+
+        With the company setting "totals below sections", Odoo shows an opened section's
+        figures on a total line under it, and leaves the section line empty. Odoo adds those
+        total lines before this handler builds the groups, so they are added here.
+        """
+        if not report.env.company.totals_below_sections or options.get('ignore_totals_below_sections'):
+            return lines
+        parents = {line.get('parent_id') for line in lines}
+        result, waiting = [], []
+        for line in lines:
+            # A group's total goes after the last line inside it.
+            while waiting and not line['id'].startswith(waiting[-1]['parent_id'] + LINE_ID_HIERARCHY_DELIMITER):
+                result.append(waiting.pop())
+            result.append(line)
+            if line['id'] in parents and report._get_model_info_from_id(line['id'])[0] == 'account.group':
+                waiting.append(report._generate_total_below_section_line(line))
+        result.extend(reversed(waiting))
+        return result
 
     @api.model
     def _account_codes(self, report, lines):
@@ -212,7 +237,9 @@ class DynamicTrialBalanceReportHandler(models.AbstractModel):
         parents = {line.get('parent_id') for line in kept}
         for line in kept:
             if line['id'] not in parents:
+                # Nothing under it any more: shown closed, with its own figures.
                 line['unfoldable'] = False
+                line['unfolded'] = False
         return kept
 
     @api.model

@@ -7,3 +7,5 @@ db_user = odoo
 db_password = CHANGE_ME
 http_interface = 127.0.0.1
 http_port = 8069
+; Folder of wkhtmltopdf (for PDF exports), if it is not on the PATH. Windows example:
+; bin_path = C:\Program Files\wkhtmltopdf\bin

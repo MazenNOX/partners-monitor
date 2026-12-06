@@ -269,5 +269,7 @@ Continued from prompt 13.
 - **Announced counts read once a day, and upgrade scripts.** Documented in the README's status section.
 - **Preview reload.** Checked in the browser: a reload brings back the form's options, not later filter-bar changes. This is how Odoo treats any report opened with given options, so it is documented rather than changed.
 
+**Found while checking the PDF:** with Odoo's *totals below sections* company setting (on by default here), an opened group shows its figures on a "Total <group>" line under it, and the group line stays empty. Odoo adds those lines before the handler builds the groups, so the subtotals were invisible on screen and in the PDF, and only the Excel file had them. The handler now adds the group total lines, and the deepest groups of *Hierarchy Only Parents* are shown closed. The tests had only checked the figures in the report data, not what the screen shows; two tests now cover the display.
+
 **Also found:** the Partner Monitor tests ran while modules were still loading. On a test database that also had Accounting, creating users failed on a column Accounting adds. The tests now run after loading, like the trial balance tests.
 

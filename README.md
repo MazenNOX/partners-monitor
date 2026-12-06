@@ -11,7 +11,7 @@ Exercise 3 (POS Enhancements) is not part of this submission. The assessment ask
 
 ## Installation
 
-1. Install Odoo 19 and PostgreSQL 13 or newer. For PDF exports, also install [wkhtmltopdf](https://wkhtmltopdf.org/) 0.12.6, as for any Odoo server that prints PDFs (on Windows: `winget install --id wkhtmltopdf.wkhtmltox`).
+1. Install Odoo 19 and PostgreSQL 13 or newer. For PDF exports, also install [wkhtmltopdf](https://wkhtmltopdf.org/) 0.12.6, as for any Odoo server that prints PDFs (on Windows: `winget install --id wkhtmltopdf.wkhtmltox`, then set `bin_path = C:\Program Files\wkhtmltopdf\bin` in the Odoo configuration file, as the installer does not add it to the PATH).
 2. Copy `odoo.conf.example` to `odoo.conf`. Set the database password, and add this repository's `addons` folder to `addons_path`.
 3. From the Odoo source folder, create a database and install the modules:
 
@@ -212,7 +212,8 @@ The report's own options are kept in `options['azk_dtb']` and applied in the han
 2. **Skip Zero Balance.** Accounts whose nine figures are all zero are removed.
 3. **Total.** The total is recomputed from the remaining accounts.
 4. **Hierarchy.** The account group hierarchy is built with Odoo's `_create_hierarchy`, after the filters, so group subtotals only add up the accounts shown.
-5. **Only parents.** With *Hierarchy Only Parents*, the account lines and the groups deeper than the chosen level are removed.
+5. **Only parents.** With *Hierarchy Only Parents*, the account lines and the groups deeper than the chosen level are removed. The deepest groups left are shown closed, with their own figures.
+6. **Group totals.** When the company uses Odoo's *Add totals below sections* setting (Accounting settings), an opened group's figures are shown on a "Total <group>" line under it, as in Odoo's own reports. Odoo adds those lines before the handler builds the groups, so the handler adds them for its groups.
 
 Prefixes are matched against the accounts displayed. Last year's income and expenses appear only under *Undistributed Profits/Losses*, exactly as in the full report.
 
@@ -287,7 +288,7 @@ Use a separate database: the tests run in transactions that are rolled back, but
 | Module | Tests | What they cover |
 |---|---:|---|
 | Odoo Partner Monitor | 121 | Database rules and access rights; the HTML parsers and the HTTP client (retries, pauses, the empty-country case); saving data and history (new, changed and removed partners and references, safety rules); scheduled jobs (interruption and resumption, time limits, failures, retry limit, notifications, concurrency); dashboard figures; the upgrade script; style compilation |
-| Dynamic Trial Balance | 51 | The form (defaults, rules, help texts, access); the demo dataset; every figure of the report for posted and unposted entries, journals, analytic accounts and a shorter period; prefixes, zero lines, both hierarchy modes and levels; the currency variant; the Excel file and the PDF page |
+| Dynamic Trial Balance | 53 | The form (defaults, rules, help texts, access); the demo dataset; every figure of the report for posted and unposted entries, journals, analytic accounts and a shorter period; prefixes, zero lines, both hierarchy modes and levels, group totals; the currency variant; the Excel file and the PDF page |
 
 ### Manual testing steps
 
