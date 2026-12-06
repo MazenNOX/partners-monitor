@@ -1,2 +1,3 @@
 from . import test_demo_data
+from . import test_report
 from . import test_wizard

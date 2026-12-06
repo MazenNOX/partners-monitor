@@ -197,3 +197,19 @@ Design decisions:
 
 - **Demo tests skipped.** On the upgraded test database the demo tests were skipped. Odoo loads demo files only on first install, so a one-time upgrade script now creates the data on databases that already had the module.
 - **Menu invisible.** A browser check found the menu missing: the administrator had Invoicing rights only. The module now depends on the Accounting app (`accountant`), which brings the report engine and the accounting reports menu. Upgrading installed it automatically.
+
+## Sprint 7: Calculation and preview
+
+### Prompt 13
+
+> Commit Sprint 6, then continue with the remaining sprints, writing study notes for each.
+
+**Output:** the report definition, a handler inheriting Odoo's Trial Balance handler, the Preview button, and 9 tests written before the code. The demo data was refactored into one `_create_dataset(company)` method, so the tests create exactly the dataset of the README table in a fresh test company.
+
+Odoo's report pipeline was read first. The custom handler's post-processing runs after the account hierarchy is built and before values are formatted, so it is the one place where the end columns can be corrected for accounts, groups and the total.
+
+**Checks:**
+
+- All figures matched the expected table on the first run.
+- The end-balance correction was then switched off on purpose: 6 of the 28 tests failed, confirming that Odoo's own step would count the opening amounts twice with three initial columns. With the correction restored, all tests passed.
+- In the browser, the preview showed the nine columns and the same figures as the table, with Odoo's search, filters and drill-down.

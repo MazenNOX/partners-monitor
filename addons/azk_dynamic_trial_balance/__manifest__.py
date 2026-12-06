@@ -9,6 +9,7 @@
     'depends': ['accountant'],
     'data': [
         'security/ir.model.access.csv',
+        'data/dynamic_trial_balance_report.xml',
         'views/wizard_views.xml',
     ],
     'demo': [

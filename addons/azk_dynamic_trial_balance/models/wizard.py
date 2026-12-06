@@ -1,6 +1,8 @@
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
+REPORT = 'azk_dynamic_trial_balance.dynamic_trial_balance_report'
+
 
 class DynamicTrialBalanceWizard(models.TransientModel):
     """The options of the Dynamic Trial Balance.
@@ -87,6 +89,38 @@ class DynamicTrialBalanceWizard(models.TransientModel):
         if any(wizard.hierarchy_subtotals and wizard.hierarchy_only_parents for wizard in self):
             raise ValidationError(self.env._(
                 "Choose either Hierarchy and Subtotals or Hierarchy Only Parents, not both."))
+
+    def action_preview(self):
+        """Open the report on screen, in Odoo's report view, with the chosen options."""
+        report = self.env.ref(REPORT)
+        return {
+            'type': 'ir.actions.client',
+            'name': report.name,
+            'tag': 'account_report',
+            'context': {'report_id': report.id},
+            'params': {'options': self._get_report_options(), 'ignore_session': True},
+        }
+
+    def _get_report_options(self):
+        """The options of Odoo's report engine, built from the chosen filters."""
+        self.ensure_one()
+        filters = self._get_report_filters()
+        previous_options = {
+            'date': {
+                'date_from': fields.Date.to_string(filters['date_from']),
+                'date_to': fields.Date.to_string(filters['date_to']),
+                'mode': 'range',
+                'filter': 'custom',
+            },
+            'all_entries': 'draft' in filters['states'],
+            'journals': [{'id': journal_id, 'model': 'account.journal', 'selected': True}
+                         for journal_id in filters['journal_ids']],
+            'not_reset_journals_filter': True,  # keep the chosen journals when the report opens
+            'analytic_accounts': filters['analytic_account_ids'],
+            'hide_0_lines': filters['skip_zero_balance'],
+        }
+        report = self.env.ref(REPORT).with_company(self.company_id)
+        return report.get_options(previous_options)
 
     def _get_report_filters(self):
         """The chosen options as plain values, ready for the report (Sprint 7)."""

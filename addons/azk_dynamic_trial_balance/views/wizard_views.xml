@@ -35,6 +35,7 @@
                     </group>
                 </group>
                 <footer>
+                    <button name="action_preview" type="object" string="Preview" class="btn-primary"/>
                     <button string="Close" special="cancel" class="btn-secondary"/>
                 </footer>
             </form>

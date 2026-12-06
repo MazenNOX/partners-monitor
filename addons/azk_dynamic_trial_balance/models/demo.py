@@ -87,25 +87,38 @@ class DynamicTrialBalanceDemo(models.AbstractModel):
         if not company.chart_template:
             _logger.warning("No chart of accounts in %s: the trial balance demo data was skipped.", company.name)
             return
-        demo = self.with_company(company)  # the chart template helper works on env.company
-        demo._create_account_groups(company)
-        currencies = demo._prepare_currencies(company)
-        departments = demo._create_departments()
-        demo._create_entries(company, currencies, departments)
+        dataset = self._create_dataset(company)
+        # Stable IDs, so the data can be found (and tested) like any XML record.
+        names = {f'demo_group_{prefix}': group for prefix, group in dataset['groups'].items()}
+        names['demo_analytic_plan'] = dataset['plan']
+        names.update({f'demo_analytic_{key}': account for key, account in dataset['departments'].items()})
+        names.update({f'demo_move_{key}': move for key, move in dataset['moves'].items()})
+        self.env['ir.model.data']._update_xmlids([
+            {'xml_id': f'{MODULE}.{name}', 'record': record, 'noupdate': True} for name, record in names.items()])
         _logger.info("Trial balance demo data created in %s.", company.name)
 
-    def _save_xmlid(self, name, record):
-        self.env['ir.model.data']._update_xmlids([
-            {'xml_id': f'{MODULE}.{name}', 'record': record, 'noupdate': True}])
+    @api.model
+    def _create_dataset(self, company):
+        """Create the known dataset in ``company`` and return what was created.
+
+        Used by the demo data and by the report tests, so both rely on the same figures.
+        """
+        demo = self.with_company(company)  # the chart template helper works on env.company
+        groups = demo._create_account_groups(company)
+        currencies = demo._prepare_currencies(company)
+        plan, departments = demo._create_departments()
+        moves = demo._create_entries(company, currencies, departments)
+        return {'groups': groups, 'plan': plan, 'departments': departments, 'moves': moves}
 
     def _create_account_groups(self, company):
         Group = self.env['account.group']
         if Group.search_count([('company_id', '=', company.root_id.id)], limit=1):
             _logger.info("%s already has account groups: the demo groups were not added.", company.name)
-            return
-        for prefix, name in ACCOUNT_GROUPS:
-            group = Group.create({'name': name, 'code_prefix_start': prefix, 'company_id': company.root_id.id})
-            self._save_xmlid(f'demo_group_{prefix}', group)
+            return {}
+        return {
+            prefix: Group.create({'name': name, 'code_prefix_start': prefix, 'company_id': company.root_id.id})
+            for prefix, name in ACCOUNT_GROUPS
+        }
 
     def _prepare_currencies(self, company):
         """Two active foreign currencies, with a rate on January 1st of both demo years."""
@@ -126,20 +139,21 @@ class DynamicTrialBalanceDemo(models.AbstractModel):
         return foreign
 
     def _create_departments(self):
-        plan = self.env['account.analytic.plan'].create({'name': "Departments (demo)"})
-        self._save_xmlid('demo_analytic_plan', plan)
+        # Reused when it exists: each analytic plan adds a column to analytic lines.
+        Plan = self.env['account.analytic.plan']
+        plan = Plan.search([('name', '=', "Departments (demo)")], limit=1) or Plan.create({'name': "Departments (demo)"})
         departments = {}
         for key, name in (('sales', "Sales Department"), ('operations', "Operations Department")):
             departments[key] = self.env['account.analytic.account'].create({'name': name, 'plan_id': plan.id})
-            self._save_xmlid(f'demo_analytic_{key}', departments[key])
         # Show analytic accounting to every internal user, so the report's analytic filter is visible.
         self.env.ref('base.group_user').implied_ids = [Command.link(self.env.ref('analytic.group_analytic_accounting').id)]
-        return departments
+        return plan, departments
 
     def _create_entries(self, company, currencies, departments):
         journals = self._demo_journals(company)
         accounts = self._demo_accounts(company, journals['bank'])
         this_year = fields.Date.context_today(self).year
+        moves = {}
         for key, (years_back, month, day), journal, state, label, lines in ENTRIES:
             move = self.env['account.move'].create({
                 'move_type': 'entry',
@@ -157,7 +171,8 @@ class DynamicTrialBalanceDemo(models.AbstractModel):
                 move.action_post()
             elif state == 'cancel':
                 move.button_cancel()
-            self._save_xmlid(f'demo_move_{key}', move)
+            moves[key] = move
+        return moves
 
     def _line_values(self, account, balance, label, currency, analytic, departments):
         values = {

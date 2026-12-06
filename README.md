@@ -5,7 +5,7 @@ Two Odoo 19 modules built for the Odoo Developer technical assessment.
 | Module | Exercise | Needs | Status |
 |---|---|---|---|
 | `azk_odoo_partner_monitor` | 1. Odoo Partner Monitor | Odoo 19 | Done: all parts of the specification |
-| `azk_dynamic_trial_balance` | 2. Dynamic Trial Balance | Odoo 19 **Enterprise** (Accounting app) | In progress: options form and demo data done. Report calculation, preview, PDF and Excel pending |
+| `azk_dynamic_trial_balance` | 2. Dynamic Trial Balance | Odoo 19 **Enterprise** (Accounting app) | In progress: options form, demo data, calculation and preview done. Account prefixes, hierarchy levels, amount currency, and PDF and Excel checks pending |
 
 Exercise 3 (POS Enhancements) is not part of this submission. The assessment asks for two of the three exercises.
 
@@ -187,6 +187,19 @@ Choices made where the specification is open:
 - **Journals and Analytic Accounts.** Several can be chosen: the help text says "select specific journals", and Odoo's own report works that way.
 - **Hierarchy modes.** *Hierarchy and Subtotals* and *Hierarchy Only Parents* are exclusive: one shows the accounts and the other hides them. Ticking one unticks the other.
 
+### The report
+
+The report is an `account.report` record (`data/dynamic_trial_balance_report.xml`) using Odoo's Trial Balance engine through a handler that inherits Odoo's Trial Balance handler. For each account it shows debit, credit and balance for the initial balance, the period, and the end balance.
+
+The handler changes two things in Odoo's Trial Balance:
+
+- The initial and end sections have debit, credit and balance columns, instead of a single balance.
+- The end columns are computed as initial plus period, column by column. Odoo's own step expects a single balance column in the initial section, and would count the opening amounts twice with three.
+
+Debit and credit of the initial and end balances are totals: everything recorded on each side, as Odoo computes them. Their difference is the balance.
+
+**Preview** opens the report in Odoo's report view, with the dates, unposted entries, journals, analytic accounts and *Skip Zero Balance* passed as report options. The view keeps Odoo's search, filters and drill-down to journal items.
+
 ### Demo data
 
 On a database with demo data, the module adds a known dataset to the main company:
@@ -227,7 +240,7 @@ python -m odoo -c /path/to/odoo.conf -d <test database> -i azk_odoo_partner_moni
 
 The tests cover the database rules, the computed fields, the partner form, the access rights of each role, the synchronisation rules, the scheduled jobs (including an interrupted job that continues without repeating work), the dashboard figures and the upgrade script. One test compiles the backend styles, because a style error would otherwise only show in the browser.
 
-For the Dynamic Trial Balance, the tests cover the form's defaults, rules and help texts, the access rights, and the demo dataset (its structure, its known bank balances, and that creating it twice changes nothing). The scraper tests use pages saved from odoo.com (see `tests/fixtures`) and a fake clock, so they run offline and instantly.
+For the Dynamic Trial Balance, the tests cover the form's defaults, rules and help texts, the access rights, and the demo dataset (its structure, its known bank balances, and that creating it twice changes nothing). The report tests create the demo dataset in the test company and compare every figure with the table above: posted entries, unposted entries, journal and analytic filters, a shorter period, and that every line adds up (end = initial + period, balance = debit - credit). The scraper tests use pages saved from odoo.com (see `tests/fixtures`) and a fake clock, so they run offline and instantly.
 
 ## Documentation
 
