@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The filters block of the PDF header, next to the report title: the period first (the
+         assessment asks for the date range in the header), this report's own options, then
+         Odoo's usual filters (journals, analytic accounts...). -->
+    <template id="pdf_export_filters">
+        <div>Period: <span class="o_text_muted" t-out="options.get('azk_dtb_period')"/></div>
+        <t t-set="dtb_options" t-value="options.get('azk_dtb') or {}"/>
+        <div t-if="dtb_options.get('prefixes')">
+            Accounts: <span class="o_text_muted" t-out="', '.join(dtb_options['prefixes'])"/>
+        </div>
+        <div t-if="dtb_options.get('hierarchy') == 'subtotals'">Hierarchy and Subtotals</div>
+        <div t-if="dtb_options.get('hierarchy') == 'parents'">
+            Hierarchy Only Parents, up to level <t t-out="dtb_options.get('account_level')"/>
+        </div>
+        <t t-call="account_reports.pdf_export_filters"/>
+    </template>
+</odoo>

@@ -11,6 +11,7 @@
         'security/ir.model.access.csv',
         'data/dynamic_trial_balance_report.xml',
         'views/wizard_views.xml',
+        'views/pdf_export_templates.xml',
     ],
     'assets': {
         'web.assets_backend': [

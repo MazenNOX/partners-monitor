@@ -1,8 +1,8 @@
 import json
 from collections import defaultdict
 
-from odoo import api, models
-from odoo.tools import SQL
+from odoo import api, fields, models
+from odoo.tools import SQL, format_date
 
 HIERARCHY_MODES = ('none', 'subtotals', 'parents')
 MAX_LEVEL = 5
@@ -46,6 +46,18 @@ class DynamicTrialBalanceReportHandler(models.AbstractModel):
                 options['unfold_all'] = True
         # Our filter bar: Odoo's, plus account prefixes and the hierarchy choice.
         options['custom_display_config'].setdefault('components', {})['AccountReportFilters'] = 'DynamicTrialBalanceFilters'
+        # The PDF header: the period, this report's options, then Odoo's own filters.
+        options['custom_display_config'].setdefault('pdf_export', {})['pdf_export_filters'] =             'azk_dynamic_trial_balance.pdf_export_filters'
+        options['azk_dtb_period'] = self._period_label(options)
+
+    @api.model
+    def _period_label(self, options):
+        date_from = options['date'].get('date_from')
+        date_to = format_date(self.env, fields.Date.to_date(options['date']['date_to']))
+        if not date_from:
+            return self.env._("Until %s", date_to)
+        return self.env._("From %(start)s to %(end)s",
+                          start=format_date(self.env, fields.Date.to_date(date_from)), end=date_to)
 
     @api.model
     def _display_single_column_for_initial_and_end_sections(self, options):

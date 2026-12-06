@@ -36,6 +36,8 @@
                 </group>
                 <footer>
                     <button name="action_preview" type="object" string="Preview" class="btn-primary"/>
+                    <button name="action_export_pdf" type="object" string="PDF" class="btn-secondary"/>
+                    <button name="action_export_xlsx" type="object" string="XLSX" class="btn-secondary"/>
                     <button string="Close" special="cancel" class="btn-secondary"/>
                 </footer>
             </form>

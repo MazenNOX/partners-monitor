@@ -230,3 +230,16 @@ The main design decision was to apply the options in the handler's line post-pro
 - **Prefixes typed in the preview.** They were not applied, because Odoo's dropdown does not emit a change event on Tab. Enter and an Apply button now apply them.
 - **Currency variant subtotals.** The variant adds subtotal lines per account that carry the same "total" marker as the report total. A first fix assumed the report total has no parent line; new tests proved it does (the report line), so the rule became "a total whose parent is not an account".
 - **Currency symbols.** They only show on multi-currency reports, so the variant marks itself as one.
+
+## Sprint 9: PDF and Excel
+
+Continued from prompt 13.
+
+**Output:** PDF and XLSX buttons on the form, a PDF header block with the period and the report options, and 8 tests written before the code.
+
+Odoo's export code was read first. The PDF is an HTML page printed by wkhtmltopdf, and Odoo calls the program directly even in tests, so the tests check that HTML page. The Excel test generates the real file and reads it back with openpyxl.
+
+**Problems found and fixed:**
+
+- **Excel layout.** Odoo 19 writes the account code and name in separate columns. The first Excel tests assumed one column and failed although the numbers were right; they now read rows by content.
+- **PDF in the browser.** It failed because wkhtmltopdf is not installed on the development machine (the server traceback shows `FileNotFoundError`). Odoo's own Trial Balance PDF fails the same way there, so this is an environment requirement, documented in the README.

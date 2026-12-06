@@ -5,13 +5,13 @@ Two Odoo 19 modules built for the Odoo Developer technical assessment.
 | Module | Exercise | Needs | Status |
 |---|---|---|---|
 | `azk_odoo_partner_monitor` | 1. Odoo Partner Monitor | Odoo 19 | Done: all parts of the specification |
-| `azk_dynamic_trial_balance` | 2. Dynamic Trial Balance | Odoo 19 **Enterprise** (Accounting app) | In progress: options form, demo data, calculation, preview and all options done. PDF and Excel checks pending |
+| `azk_dynamic_trial_balance` | 2. Dynamic Trial Balance | Odoo 19 **Enterprise** (Accounting app) | Done: all parts of the specification |
 
 Exercise 3 (POS Enhancements) is not part of this submission. The assessment asks for two of the three exercises.
 
 ## Installation
 
-1. Install Odoo 19 and PostgreSQL 13 or newer.
+1. Install Odoo 19 and PostgreSQL 13 or newer. For PDF exports, also install [wkhtmltopdf](https://wkhtmltopdf.org/) 0.12.6, as for any Odoo server that prints PDFs (on Windows: `winget install --id wkhtmltopdf.wkhtmltox`).
 2. Copy `odoo.conf.example` to `odoo.conf`. Set the database password, and add this repository's `addons` folder to `addons_path`.
 3. From the Odoo source folder, create a database and install the modules:
 
@@ -220,6 +220,13 @@ Prefixes are matched against the accounts displayed. Last year's income and expe
 
 The preview's filter bar is Odoo's, extended with an *Accounts* button (prefixes) and a *Hierarchy* button (mode and level). The variant switcher, *Hide lines at 0*, *Posted Entries*, journals, analytic accounts and dates are Odoo's own filters.
 
+### PDF and Excel
+
+The form's *PDF* and *XLSX* buttons, like the preview's, use Odoo's report export with the same options, so the files show the same lines as the screen.
+
+- **PDF.** The header shows the company and the report title. A header block (`views/pdf_export_templates.xml`) adds the period in words ("From ... to ..."), the account prefixes and the hierarchy mode, followed by Odoo's usual filters. Landscape and paging are Odoo's.
+- **XLSX.** The workbook has the section headings over Debit, Credit and Balance, the account code and name in two columns, and numbers written as numbers with a `#,##0.00` format. Group levels are kept as cell indentation.
+
 ### Demo data
 
 On a database with demo data, the module adds a known dataset to the main company:
@@ -260,7 +267,7 @@ python -m odoo -c /path/to/odoo.conf -d <test database> -i azk_odoo_partner_moni
 
 The tests cover the database rules, the computed fields, the partner form, the access rights of each role, the synchronisation rules, the scheduled jobs (including an interrupted job that continues without repeating work), the dashboard figures and the upgrade script. One test compiles the backend styles, because a style error would otherwise only show in the browser.
 
-For the Dynamic Trial Balance, the tests cover the form's defaults, rules and help texts, the access rights, and the demo dataset (its structure, its known bank balances, and that creating it twice changes nothing). The report tests create the demo dataset in the test company and compare every figure with the table above: posted entries, unposted entries, journal and analytic filters, a shorter period, and that every line adds up (end = initial + period, balance = debit - credit). The option tests cover prefixes, zero lines, both hierarchy modes and levels, prefixes with hierarchy, and the currency variant (currency lines, symbols, totals). The scraper tests use pages saved from odoo.com (see `tests/fixtures`) and a fake clock, so they run offline and instantly.
+For the Dynamic Trial Balance, the tests cover the form's defaults, rules and help texts, the access rights, and the demo dataset (its structure, its known bank balances, and that creating it twice changes nothing). The report tests create the demo dataset in the test company and compare every figure with the table above: posted entries, unposted entries, journal and analytic filters, a shorter period, and that every line adds up (end = initial + period, balance = debit - credit). The option tests cover prefixes, zero lines, both hierarchy modes and levels, prefixes with hierarchy, and the currency variant (currency lines, symbols, totals). The export tests read the generated Excel file back (headings, numbers and formats, indentation, only-parent groups, currency amounts) and check the HTML page that becomes the PDF (company, period, options, headings, a known figure); the PDF file itself requires wkhtmltopdf. The scraper tests use pages saved from odoo.com (see `tests/fixtures`) and a fake clock, so they run offline and instantly.
 
 ## Documentation
 

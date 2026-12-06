@@ -107,6 +107,19 @@ class DynamicTrialBalanceWizard(models.TransientModel):
         })
         return action
 
+    def action_export_pdf(self):
+        """Download the report as a PDF, with the chosen options."""
+        return self._export('export_to_pdf')
+
+    def action_export_xlsx(self):
+        """Download the report as an Excel file, with the chosen options."""
+        return self._export('export_to_xlsx')
+
+    def _export(self, file_generator):
+        # Odoo's own download action: the browser receives the file, like from the report view.
+        report = self._get_report().with_company(self.company_id)
+        return report.export_file(self._get_report_options(), file_generator)
+
     def _get_report_options(self):
         """The options of Odoo's report engine, built from the chosen filters."""
         self.ensure_one()
