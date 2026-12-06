@@ -12,6 +12,11 @@
         'data/dynamic_trial_balance_report.xml',
         'views/wizard_views.xml',
     ],
+    'assets': {
+        'web.assets_backend': [
+            'azk_dynamic_trial_balance/static/src/**/*',
+        ],
+    },
     'demo': [
         'demo/demo_data.xml',
     ],

@@ -121,6 +121,8 @@ class TestPreview(TrialBalanceCommon):
         action = self.wizard(include_unposted=True, journal_ids=[(6, 0, bank_journal.ids)]).action_preview()
         self.assertEqual(action['tag'], 'account_report')
         self.assertEqual(action['context']['report_id'], self.report.id)
+        # A stored action, so reloading the browser page can open the report again.
+        self.assertEqual(action['id'], self.env.ref('azk_dynamic_trial_balance.dynamic_trial_balance_action').id)
         options = action['params']['options']
         self.assertTrue(action['params']['ignore_session'])
         self.assertEqual((options['date']['date_from'], options['date']['date_to']),

@@ -2,6 +2,8 @@ from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
 REPORT = 'azk_dynamic_trial_balance.dynamic_trial_balance_report'
+CURRENCY_REPORT = 'azk_dynamic_trial_balance.dynamic_trial_balance_currency_report'
+PREVIEW_ACTION = 'azk_dynamic_trial_balance.dynamic_trial_balance_action'
 
 
 class DynamicTrialBalanceWizard(models.TransientModel):
@@ -90,16 +92,20 @@ class DynamicTrialBalanceWizard(models.TransientModel):
             raise ValidationError(self.env._(
                 "Choose either Hierarchy and Subtotals or Hierarchy Only Parents, not both."))
 
+    def _get_report(self):
+        """The report to show: split by currency when "Show Amount Currency" is ticked."""
+        return self.env.ref(CURRENCY_REPORT if self.show_amount_currency else REPORT)
+
     def action_preview(self):
         """Open the report on screen, in Odoo's report view, with the chosen options."""
-        report = self.env.ref(REPORT)
-        return {
-            'type': 'ir.actions.client',
+        report = self._get_report()
+        action = self.env['ir.actions.actions']._for_xml_id(PREVIEW_ACTION)
+        action.update({
             'name': report.name,
-            'tag': 'account_report',
             'context': {'report_id': report.id},
             'params': {'options': self._get_report_options(), 'ignore_session': True},
-        }
+        })
+        return action
 
     def _get_report_options(self):
         """The options of Odoo's report engine, built from the chosen filters."""
@@ -118,8 +124,16 @@ class DynamicTrialBalanceWizard(models.TransientModel):
             'not_reset_journals_filter': True,  # keep the chosen journals when the report opens
             'analytic_accounts': filters['analytic_account_ids'],
             'hide_0_lines': filters['skip_zero_balance'],
+            # Read by our report handler; also kept when the options change in the preview.
+            'azk_dtb': {
+                'prefixes': filters['account_prefixes'],
+                'hierarchy': filters['hierarchy'],
+                'account_level': filters['account_level'] or 1,
+            },
+            # Show groups and currency lines open, rather than folded.
+            'unfold_all': filters['hierarchy'] != 'none' or filters['show_amount_currency'],
         }
-        report = self.env.ref(REPORT).with_company(self.company_id)
+        report = self._get_report().with_company(self.company_id)
         return report.get_options(previous_options)
 
     def _get_report_filters(self):

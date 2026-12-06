@@ -213,3 +213,20 @@ Odoo's report pipeline was read first. The custom handler's post-processing runs
 - All figures matched the expected table on the first run.
 - The end-balance correction was then switched off on purpose: 6 of the 28 tests failed, confirming that Odoo's own step would count the opening amounts twice with three initial columns. With the correction restored, all tests passed.
 - In the browser, the preview showed the nine columns and the same figures as the table, with Odoo's search, filters and drill-down.
+
+## Sprint 8: The special options
+
+Continued from prompt 13.
+
+**Output:** account prefixes, both hierarchy modes with levels, skip zero balance, the amount currency variant, and the preview's filter bar. 14 tests were written before the code.
+
+Odoo's report pipeline, variant mechanism, value formatting and filter components were read first.
+
+The main design decision was to apply the options in the handler's line post-processing, building the account hierarchy after the filters, so that group subtotals and the total only add up the accounts shown. Amount currency uses Odoo's report variant mechanism: a second report grouped by account and currency, with its own small engine summing the amounts in each currency.
+
+**Problems found in the browser and fixed:**
+
+- **Preview after a reload.** It failed, because the Preview action existed only in memory. It is now a stored action with its own path, checked by a test.
+- **Prefixes typed in the preview.** They were not applied, because Odoo's dropdown does not emit a change event on Tab. Enter and an Apply button now apply them.
+- **Currency variant subtotals.** The variant adds subtotal lines per account that carry the same "total" marker as the report total. A first fix assumed the report total has no parent line; new tests proved it does (the report line), so the rule became "a total whose parent is not an account".
+- **Currency symbols.** They only show on multi-currency reports, so the variant marks itself as one.

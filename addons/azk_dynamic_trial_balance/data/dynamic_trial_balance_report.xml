@@ -62,4 +62,86 @@
             </record>
         </field>
     </record>
+
+    <!-- Opened by the wizard's Preview button. Stored (with a path), so that reloading the
+         browser page opens the report again instead of losing it. -->
+    <record id="dynamic_trial_balance_action" model="ir.actions.client">
+        <field name="name">Dynamic Trial Balance</field>
+        <field name="tag">account_report</field>
+        <field name="path">dynamic-trial-balance</field>
+        <field name="context" eval="{'report_id': ref('dynamic_trial_balance_report')}"/>
+    </record>
+
+    <!-- The variant used by "Show Amount Currency": each account is split by currency, with
+         the amounts in their own currency next to the debit, credit and balance. -->
+    <record id="dynamic_trial_balance_currency_report" model="account.report">
+        <field name="name">Dynamic Trial Balance by Currency</field>
+        <field name="root_report_id" ref="dynamic_trial_balance_report"/>
+        <field name="filter_journals" eval="True"/>
+        <field name="filter_analytic" eval="True"/>
+        <field name="filter_show_draft" eval="True"/>
+        <field name="filter_unfold_all" eval="True"/>
+        <field name="filter_hierarchy">never</field>
+        <field name="filter_hide_0_lines">optional</field>
+        <field name="filter_period_comparison" eval="False"/>
+        <field name="filter_growth_comparison" eval="False"/>
+        <field name="default_opening_date_filter">this_year</field>
+        <field name="search_bar" eval="True"/>
+        <field name="custom_handler_model_id" ref="model_azk_dynamic_trial_balance_report_handler"/>
+        <field name="column_ids">
+            <record id="dynamic_trial_balance_currency_report_debit" model="account.report.column">
+                <field name="name">Debit</field>
+                <field name="expression_label">debit</field>
+            </record>
+            <record id="dynamic_trial_balance_currency_report_credit" model="account.report.column">
+                <field name="name">Credit</field>
+                <field name="expression_label">credit</field>
+            </record>
+            <record id="dynamic_trial_balance_currency_report_balance" model="account.report.column">
+                <field name="name">Balance</field>
+                <field name="expression_label">balance</field>
+            </record>
+            <record id="dynamic_trial_balance_currency_report_amount_currency" model="account.report.column">
+                <field name="name">Amount Currency</field>
+                <field name="expression_label">amount_currency</field>
+            </record>
+        </field>
+        <field name="line_ids">
+            <record id="dynamic_trial_balance_currency_report_line" model="account.report.line">
+                <field name="name">Dynamic Trial Balance by Currency</field>
+                <field name="code">DTBC</field>
+                <field name="groupby">account_or_unaff_id, currency_id</field>
+                <field name="foldable" eval="False"/>
+                <field name="expression_ids">
+                    <record id="dynamic_trial_balance_currency_report_line_debit" model="account.report.expression">
+                        <field name="label">debit</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_trial_balance</field>
+                        <field name="subformula">debit</field>
+                        <field name="auditable" eval="True"/>
+                    </record>
+                    <record id="dynamic_trial_balance_currency_report_line_credit" model="account.report.expression">
+                        <field name="label">credit</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_trial_balance</field>
+                        <field name="subformula">credit</field>
+                        <field name="auditable" eval="True"/>
+                    </record>
+                    <record id="dynamic_trial_balance_currency_report_line_balance" model="account.report.expression">
+                        <field name="label">balance</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_trial_balance</field>
+                        <field name="subformula">balance</field>
+                        <field name="auditable" eval="True"/>
+                    </record>
+                    <record id="dynamic_trial_balance_currency_report_line_amount_currency" model="account.report.expression">
+                        <field name="label">amount_currency</field>
+                        <field name="engine">custom</field>
+                        <field name="formula">_report_custom_engine_amount_currency</field>
+                        <field name="subformula">amount_currency</field>
+                    </record>
+                </field>
+            </record>
+        </field>
+    </record>
 </odoo>

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="azk_dynamic_trial_balance.DynamicTrialBalanceFilters" t-inherit="account_reports.AccountReportFiltersCustomizable">
+        <xpath expr="//t[@t-if=&quot;'journals' in controller.cachedFilterOptions&quot;]" position="after">
+            <div id="filter_dtb_accounts">
+                <t t-call="azk_dynamic_trial_balance.FilterAccounts"/>
+            </div>
+            <div id="filter_dtb_hierarchy">
+                <t t-call="azk_dynamic_trial_balance.FilterHierarchy"/>
+            </div>
+        </xpath>
+    </t>
+
+    <t t-name="azk_dynamic_trial_balance.FilterAccounts">
+        <Dropdown>
+            <button class="btn btn-secondary">
+                <i class="fa fa-book me-1" aria-hidden="true"/>Accounts: <t t-out="prefixesLabel"/>
+            </button>
+            <t t-set-slot="content">
+                <div class="o_dtb_prefixes px-3 py-2" style="min-width: 18rem;">
+                    <label class="form-label small mb-1" for="o_dtb_prefixes">Account prefixes</label>
+                    <div class="d-flex gap-2">
+                        <input id="o_dtb_prefixes" type="text" class="form-control form-control-sm"
+                               placeholder="e.g. 10, 4" t-att-value="dtbOptions.prefixes.join(', ')"
+                               t-on-keydown="onPrefixesKeydown"/>
+                        <button type="button" class="btn btn-sm btn-primary" t-on-click="onApplyPrefixes">Apply</button>
+                    </div>
+                    <div class="form-text">
+                        Specify the account prefix to view only matching accounts.
+                        If no prefix is entered, all accounts will be displayed.
+                    </div>
+                </div>
+            </t>
+        </Dropdown>
+    </t>
+
+    <t t-name="azk_dynamic_trial_balance.FilterHierarchy">
+        <Dropdown>
+            <button class="btn btn-secondary">
+                <i class="fa fa-sitemap me-1" aria-hidden="true"/><t t-out="hierarchyLabel"/>
+            </button>
+            <t t-set-slot="content">
+                <t t-foreach="hierarchyModes" t-as="mode" t-key="mode.value">
+                    <DropdownItem class="{ 'selected': dtbOptions.hierarchy === mode.value }"
+                                  onSelected="() => this.setHierarchy(mode.value)" t-out="mode.label"/>
+                </t>
+                <t t-if="dtbOptions.hierarchy === 'parents'">
+                    <div class="dropdown-divider"/>
+                    <div class="px-3 small text-muted">Account Level Up To</div>
+                    <t t-foreach="[1, 2, 3, 4, 5]" t-as="level" t-key="level">
+                        <DropdownItem class="{ 'selected': dtbOptions.account_level === level }"
+                                      onSelected="() => this.setLevel(level)" t-out="level"/>
+                    </t>
+                </t>
+            </t>
+        </Dropdown>
+    </t>
+</templates>

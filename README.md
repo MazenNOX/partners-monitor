@@ -5,7 +5,7 @@ Two Odoo 19 modules built for the Odoo Developer technical assessment.
 | Module | Exercise | Needs | Status |
 |---|---|---|---|
 | `azk_odoo_partner_monitor` | 1. Odoo Partner Monitor | Odoo 19 | Done: all parts of the specification |
-| `azk_dynamic_trial_balance` | 2. Dynamic Trial Balance | Odoo 19 **Enterprise** (Accounting app) | In progress: options form, demo data, calculation and preview done. Account prefixes, hierarchy levels, amount currency, and PDF and Excel checks pending |
+| `azk_dynamic_trial_balance` | 2. Dynamic Trial Balance | Odoo 19 **Enterprise** (Accounting app) | In progress: options form, demo data, calculation, preview and all options done. PDF and Excel checks pending |
 
 Exercise 3 (POS Enhancements) is not part of this submission. The assessment asks for two of the three exercises.
 
@@ -198,7 +198,27 @@ The handler changes two things in Odoo's Trial Balance:
 
 Debit and credit of the initial and end balances are totals: everything recorded on each side, as Odoo computes them. Their difference is the balance.
 
-**Preview** opens the report in Odoo's report view, with the dates, unposted entries, journals, analytic accounts and *Skip Zero Balance* passed as report options. The view keeps Odoo's search, filters and drill-down to journal items.
+**Preview** opens the report in Odoo's report view, with the dates, unposted entries, journals, analytic accounts and *Skip Zero Balance* passed as report options. The view keeps Odoo's search, filters and drill-down to journal items. It is a stored action (`/odoo/dynamic-trial-balance`), so reloading the page keeps the report.
+
+### Options in detail
+
+The report's own options are kept in `options['azk_dtb']` and applied in the handler's line post-processing, in this order:
+
+1. **Account prefixes.** Accounts whose code does not start with one of the prefixes are removed, with their sub-lines.
+2. **Skip Zero Balance.** Accounts whose nine figures are all zero are removed.
+3. **Total.** The total is recomputed from the remaining accounts.
+4. **Hierarchy.** The account group hierarchy is built with Odoo's `_create_hierarchy`, after the filters, so group subtotals only add up the accounts shown.
+5. **Only parents.** With *Hierarchy Only Parents*, the account lines and the groups deeper than the chosen level are removed.
+
+Prefixes are matched against the accounts displayed. Last year's income and expenses appear only under *Undistributed Profits/Losses*, exactly as in the full report.
+
+*Show Amount Currency* opens a variant of the report, *Dynamic Trial Balance by Currency*:
+
+- Each account is grouped by transaction currency.
+- A fourth column, *Amount Currency*, sums the amounts in each line's own currency and shows them with that currency's symbol.
+- The amount is left empty on account and total lines, because different currencies cannot be added up.
+
+The preview's filter bar is Odoo's, extended with an *Accounts* button (prefixes) and a *Hierarchy* button (mode and level). The variant switcher, *Hide lines at 0*, *Posted Entries*, journals, analytic accounts and dates are Odoo's own filters.
 
 ### Demo data
 
@@ -240,7 +260,7 @@ python -m odoo -c /path/to/odoo.conf -d <test database> -i azk_odoo_partner_moni
 
 The tests cover the database rules, the computed fields, the partner form, the access rights of each role, the synchronisation rules, the scheduled jobs (including an interrupted job that continues without repeating work), the dashboard figures and the upgrade script. One test compiles the backend styles, because a style error would otherwise only show in the browser.
 
-For the Dynamic Trial Balance, the tests cover the form's defaults, rules and help texts, the access rights, and the demo dataset (its structure, its known bank balances, and that creating it twice changes nothing). The report tests create the demo dataset in the test company and compare every figure with the table above: posted entries, unposted entries, journal and analytic filters, a shorter period, and that every line adds up (end = initial + period, balance = debit - credit). The scraper tests use pages saved from odoo.com (see `tests/fixtures`) and a fake clock, so they run offline and instantly.
+For the Dynamic Trial Balance, the tests cover the form's defaults, rules and help texts, the access rights, and the demo dataset (its structure, its known bank balances, and that creating it twice changes nothing). The report tests create the demo dataset in the test company and compare every figure with the table above: posted entries, unposted entries, journal and analytic filters, a shorter period, and that every line adds up (end = initial + period, balance = debit - credit). The option tests cover prefixes, zero lines, both hierarchy modes and levels, prefixes with hierarchy, and the currency variant (currency lines, symbols, totals). The scraper tests use pages saved from odoo.com (see `tests/fixtures`) and a fake clock, so they run offline and instantly.
 
 ## Documentation
 
